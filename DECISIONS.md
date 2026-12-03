@@ -5205,3 +5205,52 @@ migrations `0175`–`0186` carry the database side. The numbered record, with ev
 - **Charts** are plain server-drawn SVG (no chart library): measured bars solid, estimated ones hatched, so a
   black-and-white printout still tells them apart. Every estimate carries an "Estimate" mark, and hire-out
   opens with "Estimates, not quotes, and not a donated value."
+
+## 2026-12-03 — A weekly encrypted off-site backup, kept in SharePoint (0189)
+
+- **Why.** The only copy of family data was Supabase's own daily backup, inside Supabase. Losing the
+  account (a lockout, billing, an organization mix-up) would lose the data, and Supabase's backups skip
+  Storage, so the person photos had no backup at all. The code was already safe (GitHub and two PCs).
+  Point-in-time recovery wasn't worth paying for at 22 MB.
+- **The rule (Lawrence, 3 Dec 2026, confirmed to Claude directly).** An ENCRYPTED backup may be kept in
+  SharePoint. Nothing readable changes: no camper record and no secret goes into SharePoint or OneDrive
+  readable, and the decryption key never goes into SharePoint, OneDrive, the repository or a chat. The
+  line is in `CLAUDE.md`'s security rules. The folder keeps the Website library's permissions (Lawrence's
+  choice): without the key the files can't be read.
+- **Where it runs: a weekly Windows task on Lawrence's PC**, Sunday 7 PM, catching up when the PC was off
+  (`scripts/backup/register-task.ps1`). Not GitHub Actions: the repository is public, so run logs would be
+  public, and Actions would need a SharePoint upload credential.
+- **Encryption: gpg with a public key (Lawrence's choice of three).** gpg came with Git for Windows, so
+  nothing new was installed for it. The PC holds only the public key, so a stolen PC or a leaked SharePoint
+  copy can't open any backup. The private key is in Bitwarden for two people and on paper with the recovery
+  codes. age (simpler, but a new download) and 7-Zip with a passphrase (easiest to restore, but the PC would
+  hold the passphrase and so could open every backup) were the alternatives.
+- **The dump: pg_dump 17**, the server's major version. Version 16 was all the PC had, and it refuses a newer
+  server, so the Postgres 17 command-line tools were installed (winget `PostgreSQL.PostgreSQL.17`,
+  command-line tools only, no second server; Lawrence's choice over starting Docker each week). The backup
+  holds: roles (no passwords), the public schema and the migration ledger's table, the data of public,
+  auth, storage and the ledger (sessions, tokens, logs and the platform's own ledgers left out), and
+  `extras.sql` with what lives outside public: extensions, the two triggers on `auth.users`, the Storage
+  policies, and the cron job's name and time only, since a job's command can hold a secret. The cron job
+  itself is re-made from `supabase/PAYMENT-PLANS-SETUP.md`. The vault is empty, so nothing is lost by
+  leaving it out.
+- **Storage** comes through its S3 protocol with a Storage-only S3 key rather than the service-role key,
+  which bypasses every policy. The signing is done in `scripts/backup/s3.mjs`, so no package was added. Each
+  run checks the downloaded count per bucket against `storage.objects` and stops if they differ.
+- **Credentials on the PC** are DPAPI files under `%LOCALAPPDATA%\L14Backup\secrets`: only Lawrence's
+  Windows sign-in can read them, and OneDrive doesn't sync them. Lawrence types each one in his own terminal
+  (`set-secrets.ps1`). The job connects as `postgres` through the session pooler. A dedicated read-only
+  role wasn't attempted, because pg_dump needs to read the auth and storage schemas, which Supabase owns.
+- **Staleness alarm.** Each good run adds a row to `offsite_backups` (0189: when, file name, size, SHA-256,
+  counts; no data). No signed-in role has any grant on the table. Administrators read the newest row
+  through `offsite_backup_status()`, and the staff Overview shows "Last off-site backup: N days ago" in
+  gray, or amber past 10 days or when none is recorded. A failed run also shows a Windows notification and
+  leaves its log in `%LOCALAPPDATA%\L14Backup\logs`.
+- **Restore test** (`restore-test.ps1`): decrypt, check every file's SHA-256, load the backup into a
+  throwaway local Supabase that has never had a migration (as a brand-new project would be), compare rows
+  per table with the manifest, upload the Storage files and read them back, then delete everything. It
+  showed three things a restore needs, now in `REBUILD.md`: `session_replication_role` must be SET inside
+  the session, not passed at connection time; the migration ledger's table must come with the schema; and
+  the platform-only Storage feature tables must be left out of the data. Repeat it yearly and after any
+  change to the setup.
+- **The runbook** is `REBUILD.md` (names and steps only), with a copy in SharePoint 02 Accounts and Setup.

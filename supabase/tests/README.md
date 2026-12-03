@@ -40,6 +40,7 @@ pass the suite to `run_rls_local.sh` straight after the migrations.
 | `prayer_rules.sql` | `0141`: the prayer list. | Seed |
 | `staff_answers_rules.sql` | `0081`: family discount, review classes, agreements, deletion requests. | Seed |
 | `build_effort_rules.sql` | `0188`: the build effort report's snapshots, read with Giving only, written by nobody through the API. | No seed |
+| `offsite_backup_rules.sql` | `0189`: the off-site backup log, written only by the job (as the owner), read by administrators through `offsite_backup_status()`. | No seed |
 | `volunteerbadge_rules.sql` | `0165`, `0167`, `0170`, `0187`: VolunteerBadge requests, who sends and reads them, OK to serve from a clear result, marking a taken-back invite cancelled in VolunteerBadge. | Seed |
 
 ## On the build machine (Windows, PostgreSQL 16 installed 18 Oct 2026)

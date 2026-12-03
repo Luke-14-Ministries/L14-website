@@ -49,7 +49,7 @@ past event stays on a family's dashboard, folded; Setup can clear an archived te
 dashboards (`0147`).
 
 **Database.** Supabase project `luke14-prod` (ref `nnbcxqxwkivadzognpno`). Migrations run through
-**`0188`** (the files, 28 Nov 2026; the live ledger can trail them until a push is applied, so check
+**`0189`** (the files, 3 Dec 2026; the live ledger can trail them until a push is applied, so check
 Supabase `list_migrations` before assuming the newest are live). **Never edit a migration that has been run; new work takes the next number.** The CLI
 ledger begins at `0012` (`0001`–`0011` predate it) and some files are more than one ledger row
 (`0023`, `0028`, `0032`, `0059`, `0070`) — both expected, neither is drift.
@@ -644,6 +644,12 @@ These are the ministry's rules, agreed at board level. Do not relax them for con
   comment, not "temporarily." Keys live in Vercel's environment variables plus the shared
   password vault. `.env.local` is gitignored; `.env.example` is the committed template and
   contains names only, never values.
+- **The one exception is an ENCRYPTED backup (Lawrence, 3 Dec 2026).** The weekly off-site backup of
+  the database and Storage files, encrypted with the backup public key, is kept in SharePoint (Website
+  library, *Website Backups (encrypted)*; `scripts/backup/`, `REBUILD.md`, `DECISIONS.md`). Nothing
+  readable changes: no camper record and no secret goes into SharePoint or OneDrive in readable form,
+  and the backup's private key never goes into SharePoint, OneDrive, this repository or a chat (it is in
+  Bitwarden for two people, and on paper with the recovery codes).
 - **Live Stripe keys live only in Vercel Production and the Supabase function secrets** (since
   29 Oct 2026). Preview deployments and local work use test keys and fake money.
 - **The Supabase `service_role` / secret key bypasses row-level security entirely.** It never

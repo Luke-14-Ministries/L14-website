@@ -1,8 +1,9 @@
 import { ADMIN_NAV } from '@/lib/adminNav';
 import AdminPageHeader from '@/components/AdminPageHeader';
 import Link from 'next/link';
-import { isCurrentEventRow, eventInScope, isEventScope, SCOPE_ALL } from '@/lib/events';
+import { isCurrentEventRow, eventInScope, isEventScope, SCOPE_ALL, whenInMorristown } from '@/lib/events';
 import EventFilter from '@/components/EventFilter';
+import Notice from '@/components/Notice';
 import { redirect } from 'next/navigation';
 import { can, bounceNonStaff } from '@/lib/staff';
 import {
@@ -28,6 +29,12 @@ export const metadata = { title: 'Overview · Staff Admin' };
 // page function: this is a server component, so nothing remounts, but the
 // lint (react-hooks/static-components) cannot tell, and the habit is worth
 // not having.
+// Whole days since a timestamp (the off-site backup line). Module level: the
+// clock is read here, not in the component's render.
+function daysSince(ts) {
+  return Math.floor((Date.now() - new Date(ts).getTime()) / 86400000);
+}
+
 function Stat({ label, sub, value, tone, href }) {
   const number = tone === 'amber' ? 'text-amber-700' : tone === 'red' ? 'text-red-700' : '';
   const body = (
@@ -339,6 +346,26 @@ export default async function AdminOverview({ searchParams }) {
   // order. Only queues this staffer can open; loadAdminBadges() already
   // counts only those.
   const { badges, mailBadges, redBadges } = await loadAdminBadges();
+
+  // The weekly encrypted off-site backup (0189, Lawrence 3 Dec 2026; it runs on
+  // Lawrence's PC, REBUILD.md): administrators see when it last ran, amber
+  // past 10 days, so a job that stopped quietly gets noticed.
+  let backupLine = null;
+  if (can(staff, 'admin')) {
+    const { data: bk, error: bkError } = await supabase.rpc('offsite_backup_status');
+    if (bkError) {
+      backupLine = { tone: 'error', text: `The last off-site backup couldn’t be read: ${bkError.message}` };
+    } else if (!bk?.[0]) {
+      backupLine = { tone: 'warn', text: 'No off-site backup has been recorded yet. REBUILD.md says how to set it up.' };
+    } else {
+      const days = daysSince(bk[0].taken_at);
+      const ago = days <= 0 ? 'today' : days === 1 ? '1 day ago' : `${days} days ago`;
+      backupLine =
+        days > 10
+          ? { tone: 'warn', text: `Last off-site backup: ${ago} (${whenInMorristown(bk[0].taken_at)}). It should run weekly on Lawrence’s PC; check the task there (REBUILD.md, case c).` }
+          : { tone: 'ok', text: `Last off-site backup: ${ago} (${whenInMorristown(bk[0].taken_at)}).` };
+    }
+  }
   const waitingLines = [];
   for (const n of ADMIN_NAV) {
     if (!can(staff, n.need)) continue;
@@ -551,6 +578,15 @@ export default async function AdminOverview({ searchParams }) {
           </p>
         )}
       </div>
+
+      {backupLine &&
+        (backupLine.tone === 'ok' ? (
+          <p className="mt-6 text-xs text-neutral-500">{backupLine.text}</p>
+        ) : (
+          <Notice tone={backupLine.tone} className="mt-6">
+            {backupLine.text}
+          </Notice>
+        ))}
     </div>
   );
 }
