@@ -203,15 +203,10 @@ export default function Header() {
               <ThemeSwitch label="Dark mode" />
             </div>
           )}
-          <div className="px-6 pt-4">
-            <Link
-              href="/donate"
-              className="btn-gold"
-              onClick={() => setOpen(false)}
-            >
-              Donate
-            </Link>
-          </div>
+          {/* No gold Donate button down here (Lawrence, 8 Dec 2026: "the
+              donate button/link shows up too much on mobile"). With the menu
+              open it was the third Donate: the header bar's button stays
+              always visible, and Support lists Donate. */}
         </nav>
       )}
     </header>
