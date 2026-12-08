@@ -5296,3 +5296,12 @@ Left open, for a decision:
   `familyError()`.
 - Payments write alone decides `keeps_early_discount` when a plan stops; every other discount decision needs
   decide-scholarships. That's a policy question.
+
+## 2026-12-08 — Keeping a stopped plan's early discount is a decision (0193)
+
+When a payment plan stops or is cancelled, staff choose whether the family keeps the early-registration
+discount. Until now Payments write alone could make that choice; every other decision that changes what a
+family owes (scholarships, hand-set discounts, deposit waivers) needs Payments AND Registration write
+(`can_decide_scholarships()`, 0102). Lawrence (8 Dec 2026): make it match. `setPlanStatus` checks
+`decide:scholarships` when the choice changes, and `guard_payment_plan_writes()` refuses it otherwise. On that
+day all six staff with Payments write also had Registration write, so nobody lost a button.

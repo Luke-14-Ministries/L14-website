@@ -1244,7 +1244,7 @@ export async function setPlanStatus(registrationId, { action, keepsEarlyDiscount
 
   const { data: plan, error: readError } = await supabase
     .from('payment_plans')
-    .select('id, status, payment_method_kind')
+    .select('id, status, payment_method_kind, keeps_early_discount')
     .eq('registration_id', registrationId)
     .maybeSingle();
   if (readError) return { ok: false, error: readError.message };
@@ -1301,6 +1301,13 @@ export async function setPlanStatus(registrationId, { action, keepsEarlyDiscount
     update = { keeps_early_discount: Boolean(keepsEarlyDiscount) };
   } else {
     return { ok: false, error: 'Unknown action.' };
+  }
+  // Keeping or dropping the early discount changes what the family owes, so it
+  // is a decision like a scholarship (0193, Lawrence 8 Dec 2026): Payments AND
+  // Registration write. The database guard refuses it too.
+  if ('keeps_early_discount' in update && Boolean(update.keeps_early_discount) !== Boolean(plan?.keeps_early_discount)
+      && !can(staff, 'decide:scholarships')) {
+    return { ok: false, error: 'Keeping or dropping the early discount needs both Payments and Registration edit access.' };
   }
 
   const { error } = await supabase.from('payment_plans').update(update).eq('id', plan.id);

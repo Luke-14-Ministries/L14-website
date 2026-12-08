@@ -355,3 +355,42 @@ begin
   raise exception 'rollback-only' using errcode = 'P0002';
 exception when sqlstate 'P0002' then null;
 end $$;
+
+\echo == 16 the early-discount decision needs decide-scholarships (0193)
+-- A money-only staff member: Payments write, Registration read.
+insert into auth.users (id, email) values ('19300000-0000-4000-8000-000000000001', 'finance193@example.org') on conflict do nothing;
+insert into public.staff (profile_id, role) values ('19300000-0000-4000-8000-000000000001', 'coordinator') on conflict do nothing;
+insert into public.staff_grants (profile_id, area, level) values
+  ('19300000-0000-4000-8000-000000000001', 'payments', 'write'),
+  ('19300000-0000-4000-8000-000000000001', 'registration', 'read')
+on conflict do nothing;
+begin;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', '19300000-0000-4000-8000-000000000001', true),
+       set_config('request.jwt.claims', '{"aal":"aal2"}', true) \g /dev/null
+do $$
+declare n int;
+begin
+  begin
+    update public.payment_plans set keeps_early_discount = not keeps_early_discount
+     where id = '80000000-0000-0000-0000-000000000001';
+    get diagnostics n = row_count;
+    if n > 0 then raise exception 'FAIL 16: Payments write alone changed the early-discount decision'; end if;
+    raise notice 'PASS 16 Payments write alone cannot change it (no row reached)';
+  exception when insufficient_privilege then raise notice 'PASS 16 Payments write alone cannot change the early-discount decision';
+  end;
+end $$;
+-- The seed's registrar holds Payments AND Registration write.
+select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000b', true),
+       set_config('request.jwt.claims', '{"aal":"aal2"}', true) \g /dev/null
+do $$
+declare before boolean; after boolean;
+begin
+  select keeps_early_discount into before from public.payment_plans where id = '80000000-0000-0000-0000-000000000001';
+  update public.payment_plans set keeps_early_discount = not keeps_early_discount
+   where id = '80000000-0000-0000-0000-000000000001';
+  select keeps_early_discount into after from public.payment_plans where id = '80000000-0000-0000-0000-000000000001';
+  if after is not distinct from before then raise exception 'FAIL 16b: the registrar''s decision did not save'; end if;
+  raise notice 'PASS 16b Payments and Registration write decide it';
+end $$;
+rollback;
