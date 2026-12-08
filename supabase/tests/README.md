@@ -38,6 +38,7 @@ pass the suite to `run_rls_local.sh` straight after the migrations.
 | `household_invite_rules.sql` | `0174`, `0178`, `0179`, `0186`, `0191`: invites, removing a login (and its pending contact-email change), the empty-household fold-in, waiting invites. | No seed |
 | `lower_price_rules.sql` | `0145`: a lowered price reaches people already registered. | Loads the seed itself; pass it to the runner |
 | `prayer_rules.sql` | `0141`: the prayer list. | Seed |
+| `recurring_gifts_rules.sql` | `0192`: monthly gifts. A donor reads only their own, staff without Giving nothing, Giving read everything (strong session), nobody signed in or anon writes, the webhook cannot delete, one gift per Stripe invoice, a hand-recorded gift never carries an invoice or a monthly gift, every write in `money_change_log`. | No seed |
 | `staff_answers_rules.sql` | `0081`: family discount, review classes, agreements, deletion requests. | Seed |
 | `build_effort_rules.sql` | `0188`: the build effort report's snapshots, read with Giving only, written by nobody through the API. | No seed |
 | `offsite_backup_rules.sql` | `0189`: the off-site backup log, written only by the job (as the owner), read by administrators through `offsite_backup_status()`. | No seed |
