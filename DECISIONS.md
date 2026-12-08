@@ -5262,3 +5262,37 @@ migrations `0175`–`0186` carry the database side. The numbered record, with ev
   scripts also set `process.exitCode` instead of calling `process.exit()`, which tripped a libuv assertion
   on Windows while fetch was still closing. A manual live run on 8 Dec passed (99 tables, 2,432 rows, 39
   files).
+
+## 2026-12-08 — Security audit (Fable), and what was fixed
+
+A read-only audit of everything since the 23 Nov review, plus a fresh sweep of every server action, API
+route, definer function, Stripe webhook and the headers. No critical or high findings; `npm audit` clean.
+Fixed the same day:
+
+- **Donate and the prayer sign-up refuse when the bot check can't run on the live site, keys missing
+  included.** The 24 Nov fallback (open when a Turnstile key is missing) was a guess while the keys were
+  unconfirmed; both were confirmed in Vercel Production that day, and an open Donate form would be a free
+  card-testing endpoint.
+- **The daily jobs compare `CRON_SECRET` in constant time** (`lib/cronAuth.js`). The same change in the
+  `charge-payment-plans` edge function waits for Lawrence's go, since it means redeploying a live Stripe
+  function.
+- **Three family pages and actions check household membership, not RLS alone**: the details page,
+  `cancelInvite` and `removeHouseholdLogin`. Staff RLS is broad, so a staff member who is also a parent
+  could reach another household's records from the family pages.
+- **The backup job removes leftovers from a killed run before it starts** (anything of ours in `%TEMP%`
+  older than two hours), and **encrypts only to the key on record**: it stops if the public key's
+  fingerprint differs from `backup-key-fingerprint.txt` (or `keyFingerprint` in config.json).
+
+Left open, for a decision:
+
+- **The contact-email link can be bypassed by a signed-in household login** (medium-low).
+  `request_household_email_change()` takes the token's hash from the caller, so a login can choose its own
+  token and confirm without the email. The fix is to make the token where the caller can't see it: either
+  the server calls the function with a server-only secret, or the database sends the link itself. The old
+  address's notice should also come from the database side.
+- **`money_change_log` records every writer as `postgres`**, so a hand edit with the service key can't be
+  told from a webhook write. Needs a migration (`changed_as` from the session's role).
+- Raw database or Stripe error text still reaches families in about a dozen places; route them through
+  `familyError()`.
+- Payments write alone decides `keeps_early_discount` when a plan stops; every other discount decision needs
+  decide-scholarships. That's a policy question.

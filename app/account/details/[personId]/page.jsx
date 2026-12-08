@@ -1,6 +1,7 @@
 import BackLink, { TITLE_ROW } from '@/components/BackLink';
 import { notFound, redirect } from 'next/navigation';
 import { createClient, getCurrentUser } from '@/lib/supabase/server';
+import { assertMine } from '@/lib/myHousehold';
 import DetailsForm from './DetailsForm';
 
 // One name for the form everywhere (23 Nov 2026): "Support and medical
@@ -23,6 +24,13 @@ export default async function PersonDetailsPage({ params }) {
   if (!user) redirect(`/account/?next=/account/details/${personId}/`);
 
   const supabase = await createClient();
+
+  // The family's own person, checked by household membership first, not by
+  // RLS alone (CLAUDE.md; security review, 8 Dec 2026): staff RLS is broad, so
+  // a staff member who is also a parent could otherwise open another child's
+  // medical form here. Not theirs, or not readable: the page 404s.
+  const { error: scopeError } = await assertMine(supabase, { person: personId });
+  if (scopeError) notFound();
 
   // A plain select: if this person is not in the caller's household, RLS
   // returns no row and the page 404s rather than leaking that they exist.

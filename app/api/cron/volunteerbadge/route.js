@@ -12,13 +12,13 @@
 import { createAdminClient } from '@/lib/supabase/admin';
 import { volunteerBadge } from '@/lib/volunteerBadge';
 import { refreshOpenRequests } from '@/lib/volunteerBadgeSync';
+import { cronAuthorized } from '@/lib/cronAuth';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 export async function GET(request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+  if (!cronAuthorized(request)) {
     return new Response('Unauthorized', { status: 401 });
   }
   const api = volunteerBadge();

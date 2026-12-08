@@ -75,6 +75,18 @@ try {
     if (-not (Test-Path -LiteralPath $exe)) { throw "Not found: $exe. REBUILD.md, case (c), lists what the job needs." }
   }
   if (-not (Test-Path -LiteralPath $cfg.publicKey)) { throw "The backup public key is missing ($($cfg.publicKey)). Run make-key.ps1, or copy backup-public-key.asc from the backup folder." }
+
+  # A run that was killed (the hour limit, a power cut, sleep) never reached
+  # its clean-up, and left the whole database readable in %TEMP% (security
+  # review, 8 Dec 2026). Remove any such leftovers first: anything of ours
+  # there older than two hours.
+  Get-ChildItem -LiteralPath $env:TEMP -Force -ErrorAction SilentlyContinue |
+    Where-Object { $_.Name -like 'l14-backup-*' -or $_.Name -like 'l14-restore-*' } |
+    Where-Object { $_.LastWriteTime -lt (Get-Date).AddHours(-2) } |
+    ForEach-Object {
+      Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction SilentlyContinue
+      Write-Log "Removed a leftover from an earlier run that didn't finish: $($_.Name)"
+    }
   if (-not (Test-Path -LiteralPath $cfg.outDir)) { New-Item -ItemType Directory -Force -Path $cfg.outDir | Out-Null }
   New-Item -ItemType Directory -Force -Path $work | Out-Null
 
@@ -151,6 +163,21 @@ try {
   Start-GpgAgent -Config $cfg -GnupgHome $gpgHome
   $fpr = ((Invoke-Tool -Exe $cfg.gpg -ArgList @('--homedir', (ConvertTo-GpgPath $gpgHome), '--batch', '--with-colons', '--show-keys', (ConvertTo-GpgPath $cfg.publicKey))).Out -split "`n" |
     Where-Object { $_ -like 'fpr:*' } | Select-Object -First 1).Split(':')[9]
+  # Encrypt only to the key on record (security review, 8 Dec 2026): a public
+  # key file swapped by mistake or by malware would otherwise lock every new
+  # backup to a key nobody in Bitwarden holds. The fingerprint comes from
+  # config.json (keyFingerprint) or backup-key-fingerprint.txt (make-key.ps1
+  # writes it; it is also in the Bitwarden note).
+  $expected = $null
+  if ($cfg.PSObject.Properties['keyFingerprint'] -and $cfg.keyFingerprint) { $expected = [string]$cfg.keyFingerprint }
+  else {
+    $fprFile = Join-Path $cfg.home 'backup-key-fingerprint.txt'
+    if (Test-Path -LiteralPath $fprFile) { $expected = (Get-Content -LiteralPath $fprFile -Raw).Trim() }
+  }
+  if (-not $expected) { throw "No key fingerprint on record. Put the fingerprint from the Bitwarden note 'Luke 14 website backup private key' into $(Join-Path $cfg.home 'backup-key-fingerprint.txt')." }
+  if (($expected -replace '\s', '').ToUpperInvariant() -ne $fpr.ToUpperInvariant()) {
+    throw "The backup public key ($fpr) is not the key on record ($expected). Nothing was saved. If the key was changed on purpose, update backup-key-fingerprint.txt; otherwise copy backup-public-key.asc back from the backup folder."
+  }
   Invoke-Tool -Exe $cfg.gpg -ArgList @('--homedir', (ConvertTo-GpgPath $gpgHome), '--batch', '--yes', '--trust-model', 'always',
     '--recipient-file', (ConvertTo-GpgPath $cfg.publicKey), '--output', (ConvertTo-GpgPath $encTmp), '--encrypt', (ConvertTo-GpgPath $tarPath)) | Out-Null
   $bytes = (Get-Item -LiteralPath $encTmp).Length

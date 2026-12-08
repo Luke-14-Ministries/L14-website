@@ -587,6 +587,17 @@ export async function inviteAdult(householdId, form) {
 
 export async function cancelInvite(inviteId) {
   const supabase = await createClient();
+  // This household's own invite only (security review, 8 Dec 2026): the
+  // function also admits staff with Registration write, so a staff parent
+  // could otherwise cancel another family's invite from this page.
+  const { data: inv, error: invError } = await supabase
+    .from('household_invites')
+    .select('household_id')
+    .eq('id', inviteId)
+    .maybeSingle();
+  if (invError) return { ok: false, error: familyError('cancelInvite', invError, 'The invitation could not be canceled.') };
+  const { error: scopeError } = await assertMine(supabase, { household: inv?.household_id });
+  if (!inv || scopeError) return { ok: false, error: scopeError ?? 'That invitation was not found.' };
   const { error } = await supabase.rpc('cancel_household_invite', { p_invite_id: inviteId });
   if (error) return { ok: false, error: familyError('cancelInvite', error, 'The invitation could not be canceled.') };
   revalidatePath('/account/household');
@@ -598,6 +609,10 @@ export async function cancelInvite(inviteId) {
 // that, and that the owner and you yourself are never removed this way.
 export async function removeHouseholdLogin(householdId, profileId) {
   const supabase = await createClient();
+  // Your own household only, checked here as well (security review, 8 Dec
+  // 2026): the function also admits staff with Registration write.
+  const { error: scopeError } = await assertMine(supabase, { household: householdId });
+  if (scopeError) return { ok: false, error: scopeError };
   const { error } = await supabase.rpc('remove_household_login', {
     p_household_id: householdId,
     p_profile_id: profileId,

@@ -143,7 +143,9 @@ the weekly backups again on another PC (Lawrence's or the second admin's):
    Desktop for the restore test.
 2. Clone the repository to `C:\dev\luke14\website` (the task runs `scripts\backup\backup.ps1` from there).
 3. Copy `backup-public-key.asc` from the SharePoint backup folder to `%LOCALAPPDATA%\L14Backup\backup-public.asc`
-   (a public key is safe to copy). Don't make a new key pair unless the private key is lost.
+   (a public key is safe to copy), and put the key's fingerprint from the Bitwarden note into
+   `%LOCALAPPDATA%\L14Backup\backup-key-fingerprint.txt`: the job encrypts only to the key on record and
+   stops if the two differ. Don't make a new key pair unless the private key is lost.
 4. In your own terminal, `scripts\backup\set-secrets.ps1` (the database password: Bitwarden **Supabase
    database password**; a new Storage S3 key, and delete the old PC's key in Supabase).
 5. `scripts\backup\backup.ps1` once by hand, then `scripts\backup\register-task.ps1` (weekly, Sunday 7 PM,

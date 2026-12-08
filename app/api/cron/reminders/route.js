@@ -15,13 +15,13 @@ import { createAdminClient } from '@/lib/supabase/admin';
 import { todayInMorristown } from '@/lib/events';
 import { runReminders, reminderMode } from '@/lib/reminders/run';
 import { siteOrigin } from '@/lib/origin';
+import { cronAuthorized } from '@/lib/cronAuth';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
 
 export async function GET(request) {
-  const secret = process.env.CRON_SECRET;
-  if (!secret || request.headers.get('authorization') !== `Bearer ${secret}`) {
+  if (!cronAuthorized(request)) {
     return new Response('Unauthorized', { status: 401 });
   }
   const admin = createAdminClient();
