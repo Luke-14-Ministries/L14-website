@@ -145,14 +145,17 @@ export default function Header() {
         <nav className="lg:hidden border-t border-neutral-200 pb-4 max-h-[calc(100dvh-5rem)] overflow-y-auto">
           {/* My Account sits beside Register at the top: at the bottom of the
               list it was below the fold on a phone and families didn't find
-              it (Lawrence, 15 Nov 2026). */}
+              it (Lawrence, 15 Nov 2026). The main button is the neutral
+              Register page (8 Dec 2026): it said "Register for camp" and went
+              to the Camp Celebrate page, so a retreat family had no way in
+              from it. The desktop menu has no Register button. */}
           <div className="px-6 pt-4 flex flex-wrap gap-3">
             <Link
-              href="/camp-celebrate"
+              href="/register/"
               className="btn-primary"
               onClick={() => setOpen(false)}
             >
-              Register for camp
+              Register
             </Link>
             {nav
               .filter((group) => !group.items)
