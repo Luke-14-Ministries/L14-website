@@ -14,6 +14,7 @@ import { createClient, getCurrentUser } from '@/lib/supabase/server';
 import { getStripe } from '@/lib/stripe/server';
 import { coverFeeCents, firstPaymentCents, dollars } from '@/lib/payments';
 import { assertMine } from '@/lib/myHousehold';
+import { familyError } from '@/lib/dbErrors';
 
 export async function createCheckout({ registrationId, kind, method, coverFee, customCents }) {
   const user = await getCurrentUser();
@@ -178,6 +179,7 @@ export async function createCheckout({ registrationId, kind, method, coverFee, c
     });
     return { ok: true, url: session.url };
   } catch (e) {
-    return { ok: false, error: e?.message || 'Could not start checkout. Please try again.' };
+    // Stripe's own words name its parameters, not anything a family can act on.
+    return { ok: false, error: familyError('createCheckout stripe', e, "We couldn't open the payment page.") };
   }
 }

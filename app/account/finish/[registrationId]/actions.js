@@ -16,6 +16,7 @@ import { createClient, getCurrentUser } from '@/lib/supabase/server';
 import { getStripe } from '@/lib/stripe/server';
 import { firstPaymentCents } from '@/lib/payments';
 import { myHouseholdIds } from '@/lib/myHousehold';
+import { familyError } from '@/lib/dbErrors';
 import { balanceDueOn, formatDueDate } from '@/lib/events';
 import {
   planAvailable,
@@ -157,7 +158,8 @@ export async function startPaymentPlan({ registrationId, schedule, method, agree
     });
     return { ok: true, url: session.url };
   } catch (e) {
-    return { ok: false, error: e?.message || 'Could not start checkout. Please try again.' };
+    // Stripe's own words name its parameters, not anything a family can act on.
+    return { ok: false, error: familyError('startPaymentPlan stripe', e, "We couldn't open the payment page.") };
   }
 }
 
@@ -209,7 +211,7 @@ export async function updatePlanPaymentMethod({ registrationId, method }) {
     });
     return { ok: true, url: session.url };
   } catch (e) {
-    return { ok: false, error: e?.message || 'Could not open the secure page. Please try again.' };
+    return { ok: false, error: familyError('updatePlanPaymentMethod stripe', e, "We couldn't open the secure page to change how you pay.") };
   }
 }
 
@@ -227,16 +229,10 @@ export async function cancelPaymentPlan({ registrationId } = {}) {
   const supabase = await createClient();
   const { error } = await supabase.rpc('family_cancel_payment_plan', { p_registration_id: registrationId });
   if (error) {
-    console.error('cancelPaymentPlan:', error.message);
     // The function's own words are written for the family ("This payment
-    // plan has already ended.", "…still clearing the bank…").
-    return {
-      ok: false,
-      error:
-        error.code === '42501' || error.code === '22023'
-          ? error.message
-          : 'The payment plan could not be canceled. Please try again.',
-    };
+    // plan has already ended.", "…still clearing the bank…") and pass
+    // through familyError; Postgres's own refusals do not.
+    return { ok: false, error: familyError('cancelPaymentPlan', error, "We couldn't cancel the payment plan.") };
   }
   revalidatePath('/account/dashboard');
   revalidatePath(`/account/finish/${registrationId}`);

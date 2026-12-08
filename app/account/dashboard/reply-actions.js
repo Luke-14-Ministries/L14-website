@@ -18,6 +18,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { createClient, getCurrentUser } from '@/lib/supabase/server';
+import { familyError } from '@/lib/dbErrors';
 
 const MAX_REPLY = 4000;
 
@@ -37,16 +38,10 @@ export async function replyToStaff({ registrationId, body } = {}) {
     p_body: text,
   });
   if (error) {
-    console.error('replyToStaff:', error.message);
     // The function's own words are written for the family ("That
-    // registration is not on your account.", "Write your reply first.").
-    return {
-      ok: false,
-      error:
-        error.code === '42501' || error.code === '22023'
-          ? error.message
-          : 'Your reply could not be sent. Please try again.',
-    };
+    // registration is not on your account.", "Write your reply first.") and
+    // pass through familyError; Postgres's own refusals do not.
+    return { ok: false, error: familyError('replyToStaff', error, "We couldn't send your reply.") };
   }
 
   revalidatePath('/account/dashboard');

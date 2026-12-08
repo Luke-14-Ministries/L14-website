@@ -545,7 +545,7 @@ export async function createMyHousehold(form) {
           ? 'You have been logged out. Please log in again, then set up your household.'
           : msg.includes('first and last name')
             ? 'Give your first and last name.'
-            : `Your household could not be set up (${msg || 'no reason given'}). Please try again, or email registration@luke14ministries.net if it keeps happening.`,
+            : familyError('createMyHousehold', error, "We couldn't set up your household."),
     };
   }
   revalidatePath('/account/household');

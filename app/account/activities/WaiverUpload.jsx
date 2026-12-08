@@ -22,6 +22,7 @@ import { useRouter } from 'next/navigation';
 import { createClient } from '@/lib/supabase/client';
 import { BUCKET_LIMIT_BYTES, checkImageFile } from '@/lib/imageCheck';
 import { dayInMorristown } from '@/lib/events';
+import { familyError } from '@/lib/dbErrors';
 
 const EXT = { 'image/jpeg': 'jpg', 'image/png': 'png', 'application/pdf': 'pdf' };
 
@@ -96,9 +97,9 @@ export default function WaiverUpload({ participantId, activityId, providerName, 
       const { error: upErr } = await supabase.storage
         .from('waiver-confirmations')
         .upload(path, file, { upsert: true, contentType: file.type, cacheControl: '3600' });
-      if (upErr) throw new Error(upErr.message);
+      if (upErr) throw upErr;
       const { data: userData, error: userErr } = await supabase.auth.getUser();
-      if (userErr) throw new Error(userErr.message);
+      if (userErr) throw userErr;
       const row = {
         activity_id: activityId,
         registration_participant_id: participantId,
@@ -110,13 +111,14 @@ export default function WaiverUpload({ participantId, activityId, providerName, 
       const { error: rowErr } = await supabase
         .from('activity_waiver_uploads')
         .upsert(row, { onConflict: 'activity_id,registration_participant_id' });
-      if (rowErr) throw new Error(rowErr.message);
+      if (rowErr) throw rowErr;
       // A new file is awaiting check again, whatever the last one's review.
       setDone({ storage_path: path, uploaded_at: row.uploaded_at, review_status: 'pending', review_note: null });
       setSizeNote(check?.message ?? '');
       router.refresh();
     } catch (err) {
-      setError(`That could not be saved: ${err.message}`);
+      // Our own refusals pass through; Postgres's and storage's own words go to the console.
+      setError(familyError('WaiverUpload', err, "We couldn't save your upload."));
     } finally {
       setBusy(false);
     }

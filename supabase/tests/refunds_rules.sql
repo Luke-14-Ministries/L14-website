@@ -190,3 +190,59 @@ do $$ declare s text; b record; a record; c bigint; begin
 end $$;
 rollback;
 \echo ALL 0133 CHECKS PASSED
+
+-- 0190: money_change_log.changed_as names the role that really wrote, not the
+-- trigger's owner. Before 0190 every row said 'postgres' (security audit, 8 Dec 2026).
+begin;
+insert into public.payments (id, registration_id, amount_cents, fee_cover_cents, method, status, received_on)
+values ('70000000-0000-0000-0000-0000000000f4','50000000-0000-0000-0000-000000000001',5000,0,'check','succeeded','2026-10-01');
+insert into public.payment_refunds (id, payment_id, registration_id, amount_cents, status, method)
+values ('71000000-0000-0000-0000-0000000000f4','70000000-0000-0000-0000-0000000000f4','50000000-0000-0000-0000-000000000001',1000,'pending','check');
+do $$ declare r record; begin
+  -- a. a direct connection (as the SQL editor is) records its login
+  select changed_as, changed_by into r from public.money_change_log
+   where table_name = 'payment_refunds' and row_id = '71000000-0000-0000-0000-0000000000f4' and op = 'INSERT';
+  if r.changed_as is distinct from 'postgres' or r.changed_by is not null then
+    raise exception 'FAIL 0190a: a direct insert logged as % by %', r.changed_as, r.changed_by;
+  end if;
+  raise notice 'PASS 0190a a direct connection is logged as postgres';
+
+  -- b. a signed-in staff member's own write records 'authenticated' and who
+  perform set_config('request.jwt.claim.sub','00000000-0000-0000-0000-00000000000b',true);
+  perform set_config('request.jwt.claims','{"aal":"aal2"}',true);
+  set local role authenticated;
+  update public.payment_refunds set note = 'checked by the registrar' where id = '71000000-0000-0000-0000-0000000000f4';
+  -- c. ... and through a definer function too (set_participant_adjustments runs as owner)
+  perform public.set_participant_adjustments('60000000-0000-0000-0000-000000000001', 1000, 0);
+  reset role;
+  select changed_as, changed_by into r from public.money_change_log
+   where table_name = 'payment_refunds' and row_id = '71000000-0000-0000-0000-0000000000f4' and op = 'UPDATE'
+   order by id desc limit 1;
+  if r.changed_as is distinct from 'authenticated' or r.changed_by is distinct from '00000000-0000-0000-0000-00000000000b'::uuid then
+    raise exception 'FAIL 0190b: a staff edit logged as % by %', r.changed_as, r.changed_by;
+  end if;
+  raise notice 'PASS 0190b a signed-in write is logged as authenticated, with who';
+  select changed_as, changed_by into r from public.money_change_log
+   where table_name = 'participant_money' and row_id = '60000000-0000-0000-0000-000000000001' and op = 'UPDATE'
+   order by id desc limit 1;
+  if r.changed_as is distinct from 'authenticated' or r.changed_by is distinct from '00000000-0000-0000-0000-00000000000b'::uuid then
+    raise exception 'FAIL 0190c: a staff save through a definer function logged as % by %', r.changed_as, r.changed_by;
+  end if;
+  raise notice 'PASS 0190c a save through a definer function is still logged as authenticated';
+
+  -- d. the service key (Stripe's webhooks, the plan charges) records 'service_role'
+  perform set_config('request.jwt.claim.sub','',true);
+  perform set_config('request.jwt.claims','{"role":"service_role"}',true);
+  set local role service_role;
+  update public.payment_refunds set note = 'from a webhook' where id = '71000000-0000-0000-0000-0000000000f4';
+  reset role;
+  select changed_as, changed_by into r from public.money_change_log
+   where table_name = 'payment_refunds' and row_id = '71000000-0000-0000-0000-0000000000f4' and op = 'UPDATE'
+   order by id desc limit 1;
+  if r.changed_as is distinct from 'service_role' or r.changed_by is not null then
+    raise exception 'FAIL 0190d: a service-key write logged as % by %', r.changed_as, r.changed_by;
+  end if;
+  raise notice 'PASS 0190d a service-key write is logged as service_role';
+end $$;
+rollback;
+\echo ALL 0190 CHECKS PASSED

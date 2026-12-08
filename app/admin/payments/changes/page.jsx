@@ -82,12 +82,18 @@ function summary(r) {
   });
 }
 
-// Who made the change. A null changed_by is a server-side writer: Stripe's
-// webhooks and the plan charges (service_role), or the database itself.
+// Who made the change. changed_by names a login; with none, changed_as is the
+// role the write ran as (0190, 8 Dec 2026): service_role for Stripe's
+// webhooks, the plan charges and anything else holding the service key;
+// postgres (or another direct login) for the SQL editor, a migration or a
+// scheduled database job. Before 0190 every row said postgres, whoever wrote
+// it, so an old row reading postgres cannot be told apart.
 function whoWrote(r, names) {
   if (r.changed_by) return names.get(r.changed_by) ?? 'A login since removed';
-  if (r.changed_as === 'service_role') return 'Stripe or an automatic job';
-  return 'The database (a migration or a rule)';
+  if (r.changed_as === 'service_role') return 'Stripe, an automatic job or the service key';
+  if (r.changed_as === 'authenticated') return 'A login (not recorded)';
+  if (r.changed_as === 'anon') return 'Someone not logged in';
+  return 'The database: the SQL editor, a migration or a rule (until Dec 2026, also Stripe and automatic jobs)';
 }
 
 const fold = (s) =>

@@ -15,6 +15,7 @@ import { siteOrigin } from '@/lib/origin';
 import { revalidatePath } from 'next/cache';
 import { supportPatch, supportProblems } from '@/lib/support';
 import { myHouseholdIds } from '@/lib/myHousehold';
+import { familyError } from '@/lib/dbErrors';
 import { createClient, getCurrentUser } from '@/lib/supabase/server';
 import { sendEmail, registrationConfirmationEmail, logOwnEmail } from '@/lib/email';
 import { requestContactEmailChange } from '@/lib/contactEmail';
@@ -45,6 +46,11 @@ const htmlToText = (html) =>
 const keyOfId = (id) => `id:${id}`;
 const keyOfName = (first, last) =>
   `name:${(first || '').trim().toLowerCase()}|${(last || '').trim().toLowerCase()}`;
+
+// What a family reads when the save fails for a reason not meant for them.
+// familyError() logs the database's words and adds the "try again or email
+// us" line; a sentence our own functions raise for families passes through.
+const SAVE_FAILED = "We couldn't save your registration.";
 
 // Wizard's human-readable roles -> the camp_role enum in 0001_core_schema.sql.
 const ROLE_MAP = {
@@ -272,7 +278,7 @@ export async function submitFamilyRegistration(payload) {
     // A failed read is not "closed" and not "no registration yet".
     const openCheckError = evError ?? existingError;
     if (openCheckError) {
-      return { ok: false, error: `Could not save your registration: ${openCheckError.message}` };
+      return { ok: false, error: familyError('submitFamilyRegistration open check', openCheckError, SAVE_FAILED) };
     }
     if (!existingReg?.length && !registrationOpen(ev)) {
       return { ok: false, error: 'Registration for that event is not open.' };
@@ -300,7 +306,7 @@ export async function submitFamilyRegistration(payload) {
       .eq('profile_id', user.id)
       .limit(1)
       .maybeSingle();
-    if (mineError) return { ok: false, error: `Could not save your registration: ${mineError.message}` };
+    if (mineError) return { ok: false, error: familyError('submitFamilyRegistration household', mineError, SAVE_FAILED) };
     if (mine?.households) contactEmail = (mine.households.email ?? '').trim().toLowerCase();
     const typed = (family.email ?? '').trim().toLowerCase();
     const login = (user.email ?? '').trim().toLowerCase();
@@ -329,7 +335,7 @@ export async function submitFamilyRegistration(payload) {
     if (/not authenticated/i.test(msg)) {
       return { ok: false, error: 'Your session has expired. Please log in and try again.' };
     }
-    return { ok: false, error: `Could not save your registration: ${msg}` };
+    return { ok: false, error: familyError('submitFamilyRegistration', error, SAVE_FAILED) };
   }
 
   // THE SAVE SUCCEEDED -- now throw away every cached copy of a page that

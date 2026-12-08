@@ -49,7 +49,7 @@ past event stays on a family's dashboard, folded; Setup can clear an archived te
 dashboards (`0147`).
 
 **Database.** Supabase project `luke14-prod` (ref `nnbcxqxwkivadzognpno`). Migrations run through
-**`0189`** (the files, 3 Dec 2026; the live ledger can trail them until a push is applied, so check
+**`0190`** (the files, 8 Dec 2026; the live ledger can trail them until a push is applied, so check
 Supabase `list_migrations` before assuming the newest are live). **Never edit a migration that has been run; new work takes the next number.** The CLI
 ledger begins at `0012` (`0001`–`0011` predate it) and some files are more than one ledger row
 (`0023`, `0028`, `0032`, `0059`, `0070`) — both expected, neither is drift.
@@ -424,7 +424,7 @@ One leader per program may be marked **lead** (`0071`/`0072`) — a label, not a
   a paid family "not finished"). A new reader of the balance that re-derives "net due"
   from the columns must add `fees_cents`.
 - **The money audit trail** (`0111`): every write to `payments`, `payment_refunds`, `payment_plans`,
-  `coupons`, `coupon_redemptions`, `participant_money` and `registration_fees` lands in `money_change_log` (administrators read it, on *Money Changes*, `/admin/payments/changes/`, 23 Nov 2026). A
+  `coupons`, `coupon_redemptions`, `participant_money` and `registration_fees` lands in `money_change_log`, with the caller's role in `changed_as` since `0190` (administrators read it, on *Money Changes*, `/admin/payments/changes/`, 23 Nov 2026). A
   refund row is edited only while pending and its money never changes; a payment with a refund on
   file stays with its family; `payments.status` follows the refunds on file. **Plans are created
   only by Stripe's webhook** — staff change status, the early-discount decision, the cancel stamps

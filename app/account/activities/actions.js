@@ -9,6 +9,7 @@
 
 import { revalidatePath } from 'next/cache';
 import { myHouseholdIds } from '@/lib/myHousehold';
+import { familyError } from '@/lib/dbErrors';
 import { createClient } from '@/lib/supabase/server';
 import { isVolunteerRole } from '@/lib/roles';
 
@@ -74,10 +75,7 @@ async function activityAndPerson(supabase, participantId, activityId, label) {
     .select('id, event_id, name, booking_mode, capacity, provider_name, provider_url, active, signup_opens_at, signup_closes_at')
     .eq('id', activityId)
     .maybeSingle();
-  if (actError) {
-    console.error(`${label} activity:`, actError.message);
-    return { error: `That activity could not be read: ${actError.message}` };
-  }
+  if (actError) return { error: familyError(`${label} activity`, actError, "We couldn't load that activity.") };
   if (!activity) return { error: 'That activity could not be found.' };
   if (!activity.active) return { error: 'That activity is not open at the moment.' };
 
@@ -94,10 +92,7 @@ async function activityAndPerson(supabase, participantId, activityId, label) {
     )
     .eq('id', participantId)
     .maybeSingle();
-  if (partError) {
-    console.error(`${label} participant:`, partError.message);
-    return { error: `That person could not be read: ${partError.message}` };
-  }
+  if (partError) return { error: familyError(`${label} participant`, partError, "We couldn't load that person's place.") };
   if (!participant) return { error: 'That person is not on one of your registrations.' };
   // Explicit household scope, not RLS alone (CLAUDE.md): staff who are also a
   // family read every participant, and must still sign only for their own.
@@ -124,8 +119,7 @@ async function signRequiredWaivers(supabase, { activity, participant, signature,
     .eq('activity_id', activity.id)
     .eq('is_required', true);
   if (reqError) {
-    console.error(`${label} requirements:`, reqError.message);
-    return { error: `The activity's agreements could not be read: ${reqError.message}` };
+    return { error: familyError(`${label} requirements`, reqError, "We couldn't load the agreements for this activity.") };
   }
   const required = (reqRows ?? [])
     .map((r) => r.agreements)
@@ -140,8 +134,7 @@ async function signRequiredWaivers(supabase, { activity, participant, signature,
       .eq('registration_id', participant.registration_id)
       .limit(1);
     if (haveError) {
-      console.error(`${label} signatures:`, haveError.message);
-      return { error: `The signatures could not be read: ${haveError.message}` };
+      return { error: familyError(`${label} signatures`, haveError, "We couldn't check what's already been signed.") };
     }
     if ((have ?? []).length > 0) continue;
 
@@ -165,8 +158,7 @@ async function signRequiredWaivers(supabase, { activity, participant, signature,
       note: `${SIGNER_NOTE[role]} For ${activity.name}.`,
     });
     if (sigError) {
-      console.error(`${label} sign:`, sigError.message);
-      return { error: `The ${agreement.title} could not be recorded: ${sigError.message}` };
+      return { error: familyError(`${label} sign`, sigError, `We couldn't save your signature on the ${agreement.title}.`) };
     }
   }
   return { ok: true };
@@ -336,8 +328,7 @@ export async function signActivityWaiver({ participantId, activityId, signature 
     .eq('activity_id', activityId)
     .maybeSingle();
   if (signupError) {
-    console.error('signActivityWaiver signup:', signupError.message);
-    return { ok: false, error: `The signup could not be read: ${signupError.message}` };
+    return { ok: false, error: familyError('signActivityWaiver signup', signupError, "We couldn't load this activity choice.") };
   }
   // A volunteer has no signup of their own -- they go where their camper goes
   // (26 Oct 2026) -- but may sign the ministry's waiver ahead, "ready in

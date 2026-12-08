@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import { createClient, getCurrentUser } from '@/lib/supabase/server';
 import PrintButton from './PrintButton';
 import { agreementText, formatDay } from '@/lib/events';
+import { familyError } from '@/lib/dbErrors';
 
 // One name per account page, in sentence case, the same in the heading, the
 // dashboard's links and the browser tab (23 Nov 2026).
@@ -117,8 +118,9 @@ export default async function AgreementsPage() {
       (b.signed_at ?? '').localeCompare(a.signed_at ?? '')
     );
     consents = conRes.data ?? [];
-    queryError =
-      sigRes.error?.message || personSigRes.error?.message || conRes.error?.message || null;
+    // The database's words go to the server log, not the page.
+    const readError = sigRes.error || personSigRes.error || conRes.error;
+    queryError = readError ? familyError('agreements page', readError, "We couldn't load your agreements.") : null;
   }
 
   // Group signatures by the event they were signed for, newest first. A family
@@ -193,7 +195,7 @@ export default async function AgreementsPage() {
 
         {queryError && (
           <p className="rounded-sm border border-red-300 bg-red-50 px-4 py-3 text-red-800">
-            We couldn&rsquo;t load your agreements: {queryError}
+            {queryError}
           </p>
         )}
 

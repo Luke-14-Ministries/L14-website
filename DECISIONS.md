@@ -5305,3 +5305,25 @@ family owes (scholarships, hand-set discounts, deposit waivers) needs Payments A
 (`can_decide_scholarships()`, 0102). Lawrence (8 Dec 2026): make it match. `setPlanStatus` checks
 `decide:scholarships` when the choice changes, and `guard_payment_plan_writes()` refuses it otherwise. On that
 day all six staff with Payments write also had Registration write, so nobody lost a button.
+
+## 2026-12-08 — The money log names the real writer; families see plain words, not database errors
+
+Two of the audit's open items, fixed together.
+
+- **`money_change_log.changed_as` is the role the write ran as** (`0190`). `log_money_change()` is a
+  definer trigger, and inside one `current_user` is the owner, so every row since `0111` said `postgres`.
+  It now reads the `role` setting, which PostgREST sets for every call (`authenticated`, `service_role`,
+  `anon`) and which a definer function leaves alone, and falls back to the login (`postgres` for the SQL
+  editor, a migration or a scheduled job). The JWT's role claim is not used: a SQL session can set claims
+  without taking the role. `changed_by` is unchanged. Rows written before `0190` stay `postgres`; Money
+  Changes says those can also be Stripe or an automatic job. A hand edit made through the API with the
+  service key still reads `service_role`, the same as a webhook; only the SQL editor reads differently.
+  `refunds_rules.sql` checks all three roles, and a staff save through a definer function.
+- **Family pages pass database and Stripe errors through `familyError()`**: the wizard's save, the
+  activity choices and waiver signing, household setup, the household invite and contact-email link,
+  checkout, payment plans (start, change card, cancel), replying to staff, the signed agreements page
+  and the waiver upload. The database's words go to the server log; the family reads a plain sentence
+  and who to email. Sentences our own functions raise for families still pass through, and `familyError()`
+  now also passes the few that borrow a constraint's code (23505 "One role per person per event…", 23514
+  "Date of birth … is not a real date") unless the words are Postgres's own. Tests in
+  `lib/dbErrors.test.mjs`.
