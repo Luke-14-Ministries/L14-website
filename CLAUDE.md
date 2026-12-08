@@ -120,9 +120,8 @@ Katie's wording mark-up is still to come (`lib/reminders/templates.js`).
   or staff login calls it), or the site gets "permission denied for function". Live's own defaults
   never gave `service_role` new functions (local's did), so 0175 adds that default to make them
   match; name `service_role` anyway, because a local-only pass proves nothing about live. Signed-out visitors (`anon`) may run
-  exactly `is_staff()`, `confirm_household_email_change(text)`, `household_invite_preview(text)` and
-  `log_contact_change_notice(...)` (`0178`: the confirm page's one notice, only with the link's token);
-  adding one is a decision, and `rls_test.sql` checks the list. Trigger functions need no grant. A
+  exactly `is_staff()` and `household_invite_preview(text)` (`0191`, 8 Dec 2026: confirming a contact
+  email and logging its notice became service-role only, through the confirm route); adding one is a decision, and `rls_test.sql` checks the list. Trigger functions need no grant. A
   test's own `pg_temp` helper run as `authenticated` needs `grant execute ... to public` as well.
 - **Never swallow a query error, and never turn one into an empty list.** `/admin/search` returned
   "Nothing matches" for every query for weeks because it did.
@@ -503,7 +502,9 @@ same rule covers statements of need, `family_scholarship_requests`), families do
 Volunteers arrive a day early (`events.volunteer_arrives_on`).
 **A family's contact email (`households.email`) is confirmed before it is used** (`0171`, Lawrence
 23 Nov 2026): a new address goes to `household_email_changes` and gets a link (`lib/contactEmail.js`,
-`/auth/confirm-contact/`); the old one keeps getting mail until it is pressed. The family's own login
+`/auth/confirm-contact/`); the old one keeps getting mail until it is pressed. Since `0191` the database
+makes the token (`issue_household_email_change()`, service role only) and only the confirm route can
+confirm, so the old address is told of every confirmed change. The family's own login
 email needs no link; staff with Registration write still set one directly. `guard_household_email()`
 refuses any other direct family write. Checkout starts with that address (`checkoutEmail()`), so
 receipts go where reminders go. **Everything the ministry sends a family goes to that address; the sign-in
@@ -665,8 +666,11 @@ These are the ministry's rules, agreed at board level. Do not relax them for con
   writes VB's volunteer id on one invite and refreshes it, nothing else); `server-only` fails the build if it is ever imported into
   browser code. Nothing else may use it. Its importers are exactly `app/api/cron/reminders/route.js`,
   `app/admin/email-families/page.jsx`, `app/pray/actions.js`, `app/admin/prayer/actions.js`,
-  `app/api/cron/volunteerbadge/route.js` and `app/api/webhooks/volunteerbadge/route.js` (listed in the
-  file's header too, 23 Nov 2026); family emails sent from a family's own action are logged as the
+  `app/api/cron/volunteerbadge/route.js`, `app/api/webhooks/volunteerbadge/route.js` and
+  `lib/contactEmail.js` (`0191`, 8 Dec 2026: the database makes the contact-email link's token in a
+  service-role-only function so no login can pick its own, after the family's own session is checked;
+  the signed-out confirm route confirms through it so the old address is always told) (listed in the
+  file's header too); family emails sent from a family's own action are logged as the
   family since `0178`, not through it. The key in Vercel is a dedicated Supabase secret key made for
   Vercel on 28 Oct (A1), Production only.
 - **Row-level security is enforced at the database level**, not in application code. Every table

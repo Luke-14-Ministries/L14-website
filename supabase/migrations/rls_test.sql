@@ -705,8 +705,11 @@ begin
     into s
     from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
    where ns.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute');
-  if s is distinct from 'confirm_household_email_change(text), household_invite_preview(text), is_staff(), log_contact_change_notice(text, text, text, text)' then
-    raise exception 'FAIL: anon may run exactly four functions in public (0175, 0178) — got %', s;
+  -- 0191 (8 Dec 2026) took confirm_household_email_change() and
+  -- log_contact_change_notice() back: only the confirm route (service role)
+  -- runs them now, so every confirmed change emails the old address.
+  if s is distinct from 'household_invite_preview(text), is_staff()' then
+    raise exception 'FAIL: anon may run exactly two functions in public (0175, 0178, 0191) — got %', s;
   end if;
 
   select count(*) into n from pg_policies

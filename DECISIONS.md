@@ -5327,3 +5327,27 @@ Two of the audit's open items, fixed together.
   now also passes the few that borrow a constraint's code (23505 "One role per person per event…", 23514
   "Date of birth … is not a real date") unless the words are Postgres's own. Tests in
   `lib/dbErrors.test.mjs`.
+
+## 2026-12-08 — The contact-email link can't be skipped any more (0191)
+
+The audit's first open item, fixed the same day. A household login could change the contact email without
+the link, because `request_household_email_change()` took the token's hash from whoever called it: pick a
+token, send its hash, then confirm it yourself. The notice to the old address was sent only by the confirm
+page, so it was skipped too.
+
+- **The database makes the token now.** `issue_household_email_change()` makes it, keeps only its hash, and
+  hands the token back once. Only the service role may run it. `lib/contactEmail.js` first checks with the
+  family's own sign-in that they're in the household and past the two-factor step, then asks through the
+  site's one service-role client and emails the link as before. The limits (one a minute, five a day), the
+  login-email shortcut and the wording families see are the same. The old function is dropped.
+- **Only the confirm page can confirm.** `confirm_household_email_change()` and `log_contact_change_notice()`
+  are service role only, called from `/auth/confirm-contact/done` through `lib/contactEmail.js`. So every
+  confirmed change goes through the route that emails the old address. The link still works signed out.
+  Signed-out visitors may now run just `is_staff()` and `household_invite_preview()`.
+- **`lib/contactEmail.js` joins the service-role importers** (its header and CLAUDE.md list it). We chose
+  this over having the database send the email itself, which would need mail sending from inside Postgres.
+
+Still open: a family can set the contact email to **its own login email** directly (the guard allows it,
+and the wizard does it when the typed address is the login's), and no notice goes to the old address then.
+The address is already confirmed by Supabase, so it is lower risk. Closing it means routing that case
+through the same function too.

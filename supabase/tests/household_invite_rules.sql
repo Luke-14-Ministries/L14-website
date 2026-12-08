@@ -1,4 +1,4 @@
--- Checks for migrations 0174, 0178 and 0186 (inviting another adult to a household;
+-- Checks for migrations 0174, 0178, 0186 and 0191 (inviting another adult to a household;
 -- daily limit, adults only, removing a login, the empty-household fold-in) and 0179
 -- (waiting invites listed for the invited sign-in, joining by id, the two-factor
 -- rule on accepting). Fresh
@@ -197,14 +197,17 @@ set local role authenticated;
 select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-0000000000a2', true) \g /dev/null
 select set_config('request.jwt.claims', '{"aal":"aal2","email":"dad@example.test"}', true) \g /dev/null
 -- Dad asks for a contact-email change first; removing him must cancel it (0186).
+-- Since 0191 the site asks for him through the service role (lib/contactEmail.js).
+set local role service_role;
 do $$
 declare v text;
 begin
-  v := public.request_household_email_change('00000000-0000-0000-0000-0000000000b1', 'new-contact@example.test',
-    encode(sha256(convert_to('email-change-token-dad-1', 'UTF8')), 'hex'));
+  select c.status into v from public.issue_household_email_change('00000000-0000-0000-0000-0000000000b1',
+    '00000000-0000-0000-0000-0000000000a2', 'dad@example.test', 'new-contact@example.test') c;
   if v is distinct from 'pending' then raise exception 'FAIL 5: the email change was not left pending (%)', v; end if;
   raise notice 'PASS 5 a login asks for a contact-email change';
 end $$;
+set local role authenticated;
 do $$
 begin
   begin

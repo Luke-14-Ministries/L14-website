@@ -31,11 +31,11 @@ pass the suite to `run_rls_local.sh` straight after the migrations.
 | `activity_overlap_rules.sql` | `0156`: one person cannot hold two activity sittings that overlap on a day. | Seed |
 | `activity_signup_rules.sql` | `0177`: what a family may write on activity signups (the event, active, inside the window, not a cancelled place) and that a new place needs a published option at a published, unarchived event. | Seed |
 | `background_check_length_rules.sql` | `0158`: how long a background check lasts is a setting for the background-checks write grant, and a change recalculates every expiry. | Seed |
-| `contact_email_rules.sql` | `0171`, `0178`, `0180`: a new contact email is confirmed first, five links a day, the notice to the old address, merges. | No seed |
+| `contact_email_rules.sql` | `0171`, `0178`, `0180`, `0191`: a new contact email is confirmed first, five links a day, the notice to the old address, merges; the token is made by the database and only the service role asks or confirms. | No seed |
 | `deposit_scholarship_rules.sql` | `0168`, `0169`: a granted scholarship pays toward the deposit first; a background check waits for the person's own share. | Seed |
 | `export_log_rules.sql` | `0182`: request keys on hand-recorded payments and gifts, and the export log. | No seed |
 | `family_scholarship_rules.sql` | `0159`: one family scholarship request, split by fee, re-spread when someone is removed. | Seed |
-| `household_invite_rules.sql` | `0174`, `0178`, `0179`, `0186`: invites, removing a login (and its pending contact-email change), the empty-household fold-in, waiting invites. | No seed |
+| `household_invite_rules.sql` | `0174`, `0178`, `0179`, `0186`, `0191`: invites, removing a login (and its pending contact-email change), the empty-household fold-in, waiting invites. | No seed |
 | `lower_price_rules.sql` | `0145`: a lowered price reaches people already registered. | Loads the seed itself; pass it to the runner |
 | `prayer_rules.sql` | `0141`: the prayer list. | Seed |
 | `staff_answers_rules.sql` | `0081`: family discount, review classes, agreements, deletion requests. | Seed |
