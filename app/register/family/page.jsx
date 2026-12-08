@@ -106,6 +106,13 @@ export default async function FamilyRegisterPage({ searchParams }) {
     const scoped = openEvents.filter((e) => campKey(e) === chosenProgram || programOf(e.name) === chosenProgram);
     if (scoped.length > 0) openEvents = scoped;
   }
+  // The line under the title names the program, never the campKey itself
+  // ("Camp Celebrate 2027|2027" showed there until 8 Dec 2026, review B2).
+  const programLabel = chosenProgram
+    ? openEvents[0]
+      ? programOf(openEvents[0].name)
+      : chosenProgram.split('|')[0]
+    : null;
 
   // The agreements required for the sessions on offer. Loaded through
   // agreement_requirements rather than "all active agreements", so an event
@@ -597,8 +604,8 @@ export default async function FamilyRegisterPage({ searchParams }) {
           {/* hard: a full load, so the dashboard after a submit is never stale. */}
           <BackLink hard />
         </div>
-        {chosenProgram && weeks.length > 0 && (
-          <p className="text-lg text-brand-dark font-semibold mt-1">{chosenProgram}</p>
+        {programLabel && weeks.length > 0 && (
+          <p className="text-lg text-brand-dark font-semibold mt-1">{programLabel}</p>
         )}
         <WaitingInvites invites={waitingInvites} className="mt-4" />
         <p className="text-neutral-600 mt-2 mb-6">

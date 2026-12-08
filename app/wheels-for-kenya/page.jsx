@@ -2,8 +2,25 @@ import Link from 'next/link';
 import PageHero from '@/components/PageHero';
 import VideoEmbed from '@/components/VideoEmbed';
 import { asset } from '@/lib/site';
+import { todayInMorristown } from '@/lib/events';
 
 export const metadata = { title: 'Wheels For Kenya' };
+
+// The next trip, in one place (8 Dec 2026, review A1: the page still invited
+// people to the May 2026 trip in December). `when` is printed while
+// `showUntil` (the trip's last day) has not passed; after it the block says
+// the next trip's dates are coming and drops the sign-up button, until
+// someone writes the next trip here. As with the Party page, a Setup event
+// would be the long-term answer.
+const TRIP = {
+  when: 'May 23rd-June 3rd 2026',
+  signUpUrl: 'https://docs.google.com/forms/d/e/1FAIpQLSfje5aflYozY1nXcQQggT5apLlbcJO_F8jrOF0D_7lxb8LduA/viewform',
+  showUntil: '2026-06-03',
+};
+
+// The page reads today's date (TRIP.showUntil), so it is built again every
+// hour rather than once at deploy, when the date would be frozen.
+export const revalidate = 3600;
 
 // Full photo gallery from the original page
 const galleryImages = [
@@ -30,6 +47,8 @@ const galleryImages = [
 ].map((f) => ({ src: asset(`/images/${f}`), alt: 'Wheels for Kenya photo' }));
 
 export default function WheelsForKenyaPage() {
+  // The Morristown calendar day, so the block changes on the right morning.
+  const current = todayInMorristown() <= TRIP.showUntil;
   return (
     <>
       <PageHero
@@ -98,20 +117,31 @@ export default function WheelsForKenyaPage() {
 
       <section className="bg-brand-dark text-white py-16">
         <div className="container-site max-w-3xl mx-auto text-center">
-          <h2 className="text-4xl font-bold">Join us on our next trip!</h2>
-          <p className="mt-4 text-2xl">May 23rd-June 3rd 2026</p>
-          <p className="mt-4 text-lg text-neutral-200">
-            Click the link below to learn more and apply for this opportunity.
-            We are excited to serve alongside you.
-          </p>
-          <a
-            href="https://docs.google.com/forms/d/e/1FAIpQLSfje5aflYozY1nXcQQggT5apLlbcJO_F8jrOF0D_7lxb8LduA/viewform"
-            target="_blank"
-            rel="noopener"
-            className="btn-gold mt-8 inline-block"
-          >
-            Sign up here!
-          </a>
+          {current ? (
+            <>
+              <h2 className="text-4xl font-bold">Join us on our next trip!</h2>
+              <p className="mt-4 text-2xl">{TRIP.when}</p>
+              <p className="mt-4 text-lg text-neutral-200">
+                Click the link below to learn more and apply for this opportunity.
+                We are excited to serve alongside you.
+              </p>
+              <a href={TRIP.signUpUrl} target="_blank" rel="noopener" className="btn-gold mt-8 inline-block">
+                Sign up here!
+              </a>
+            </>
+          ) : (
+            <>
+              <h2 className="text-4xl font-bold">Our next trip</h2>
+              <p className="mt-4 text-2xl">Dates coming soon</p>
+              <p className="mt-4 text-lg text-neutral-200">
+                The dates for the next trip will be posted here. To hear about it first, email Darlene LaPlue at{' '}
+                <a href="mailto:darlene@luke14ministries.net" className="font-semibold underline">
+                  darlene@luke14ministries.net
+                </a>
+                .
+              </p>
+            </>
+          )}
         </div>
       </section>
 
