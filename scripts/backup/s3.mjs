@@ -20,6 +20,22 @@ const enc = (s) => encodeURIComponent(s).replace(/[!'()*]/g, (c) => `%${c.charCo
 
 function makeClient({ endpoint, region, keyId, secret }) {
   const base = new URL(endpoint.replace(/\/$/, ''));
+  // S3 refuses a signature more than 15 minutes from its own clock. The
+  // scheduled run of 6 Dec 2026 failed that way: this PC's clock was 7 hours
+  // fast for a while. So sign with the SERVER's time: read its Date header
+  // once and keep the difference.
+  let skewMs = null;
+  async function now() {
+    if (skewMs === null) {
+      const r = await fetch(`${base.origin}${base.pathname}/`, { method: 'HEAD' }).catch(() => null);
+      const d = r && Date.parse(r.headers.get('date') ?? '');
+      skewMs = Number.isFinite(d) ? d - Date.now() : 0;
+      if (Math.abs(skewMs) > 60_000) {
+        console.log(`storage: this PC's clock is ${Math.round(skewMs / 1000)} s off the server's; signing with the server's time`);
+      }
+    }
+    return new Date(Date.now() + skewMs);
+  }
   // method; [bucket, key]; query object; body (Buffer) and content type for PUT.
   return async function s3(method, segments, query = {}, body = null, contentType = null) {
     const path = base.pathname + (segments.length ? '/' + segments.map((p) => p.split('/').map(enc).join('/')).join('/') : '/');
@@ -27,7 +43,7 @@ function makeClient({ endpoint, region, keyId, secret }) {
       .sort()
       .map((k) => `${enc(k)}=${enc(query[k])}`)
       .join('&');
-    const amzDate = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+    const amzDate = (await now()).toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
     const day = amzDate.slice(0, 8);
     const headers = { host: base.host, 'x-amz-content-sha256': 'UNSIGNED-PAYLOAD', 'x-amz-date': amzDate };
     if (contentType) headers['content-type'] = contentType;

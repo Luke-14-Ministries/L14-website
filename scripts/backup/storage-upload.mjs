@@ -41,7 +41,9 @@ async function main() {
   console.log(`storage: ${n} files uploaded`);
 }
 
+// exitCode, not exit(): exiting while fetch is still closing its handles
+// tripped a Node assertion on Windows (6 Dec 2026).
 main().catch((err) => {
   console.error(String(err?.message ?? err));
-  process.exit(1);
+  process.exitCode = 1;
 });

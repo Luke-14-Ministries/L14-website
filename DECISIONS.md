@@ -5254,3 +5254,11 @@ migrations `0175`–`0186` carry the database side. The numbered record, with ev
   the platform-only Storage feature tables must be left out of the data. Repeat it yearly and after any
   change to the setup.
 - **The runbook** is `REBUILD.md` (names and steps only), with a copy in SharePoint 02 Accounts and Setup.
+- **8 Dec 2026: the first scheduled run failed, and the fix.** The 3 Dec setup run and its restore test passed
+  (99/99 tables, 2,407 rows, 39/39 photos restored). The scheduled run of Sunday 6 Dec failed at the Storage
+  step: for a while that evening this PC's clock was about 7 hours fast, and S3 refuses a signature more than
+  15 minutes off its own time (the database dump doesn't care). `scripts/backup/s3.mjs` now reads the
+  server's Date header once and signs with the server's time, so a wrong PC clock can't stop a run. The Node
+  scripts also set `process.exitCode` instead of calling `process.exit()`, which tripped a libuv assertion
+  on Windows while fetch was still closing. A manual live run on 8 Dec passed (99 tables, 2,432 rows, 39
+  files).
