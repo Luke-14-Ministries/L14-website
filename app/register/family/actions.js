@@ -83,7 +83,9 @@ export async function submitFamilyRegistration(payload) {
     agreements = null,
   } = payload || {};
   if (!eventId || !optionId) {
-    return { ok: false, error: 'Please choose a camp week before submitting.' };
+    // Neutral (8 Dec 2026): with no event chosen there is no type to word
+    // it by, and the retreat's registrants read "camp week" here too.
+    return { ok: false, error: 'Please choose what you’re registering for before submitting.' };
   }
 
   // 0094: a two-digit year typed into a date box is refused here, in words,
