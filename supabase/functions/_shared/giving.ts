@@ -19,10 +19,10 @@ const DEFAULT_GIFT_FROM = 'Luke 14 Ministries <giving@luke14ministries.net>';
 // 8 Dec 2026). GIVING_ALERT_TO overrides it, as STAFF_ALERT_TO does for plans.
 const DEFAULT_GIVING_ALERT_TO = 'giving@luke14ministries.net';
 
-// The donor's designation is a preference (Lawrence, 8 Dec 2026). Printed in
+// The donor's designation is a preference (Lawrence's wording, 8 Dec 2026). Printed in
 // every monthly receipt, in the same words as the Donate form.
 export const FUND_PREFERENCE_LINE =
-  'Your designation is a preference. We honor it, and if ministry needs warrant it, we may use your gift where it is needed most.';
+  "Your designation shows your preference. We give it priority, but if ministry needs require it, or gifts to one area outpace its needs, we may use your gift where it's needed most.";
 
 // Stripe's portal login link for guests (STRIPE_PORTAL_LOGIN_URL, a function
 // secret; the same value as the Vercel setting). Only a Stripe billing login

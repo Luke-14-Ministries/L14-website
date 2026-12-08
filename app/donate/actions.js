@@ -28,6 +28,7 @@ import { siteOrigin } from '@/lib/origin';
 import { DONATION_FUNDS } from '@/lib/funds';
 import { giftAmountProblem, monthlyGivingMode, monthlyOffered } from '@/lib/giving';
 import { getStaff } from '@/lib/staff';
+import { myHouseholdIds } from '@/lib/myHousehold';
 
 // The server-side whitelist is the same list the form shows (lib/funds.js).
 // Imported, not exported from here: a 'use server' file may only export async
@@ -113,6 +114,26 @@ export async function createDonationCheckout({ amountCents, fund, method, coverF
     profile_id: user?.id ?? '',
   };
 
+  // Receipts go to the household's CONTACT email, not the sign-in email
+  // (CLAUDE.md: everything the ministry sends goes there; Lawrence, 8 Dec
+  // 2026, after his test monthly receipt went to his login address). The
+  // sign-in email is the fallback when the household has none.
+  let donorEmail = user?.email ?? null;
+  if (user) {
+    const { ids } = await myHouseholdIds(supabase);
+    if (ids?.length) {
+      const { data: hh, error: hhErr } = await supabase
+        .from('households')
+        .select('email')
+        .in('id', ids)
+        .not('email', 'is', null)
+        .limit(1)
+        .maybeSingle();
+      if (hhErr) console.error('createDonationCheckout (contact email):', hhErr.message);
+      else if (hh?.email) donorEmail = hh.email;
+    }
+  }
+
   if (monthly) {
     // A signed-in donor who already has a Stripe customer from an earlier
     // monthly gift keeps it, so one portal shows all their monthly gifts.
@@ -130,6 +151,15 @@ export async function createDonationCheckout({ amountCents, fund, method, coverF
       // Not fatal: Stripe makes a new customer instead, and the error is logged.
       if (priorErr) console.error('createDonationCheckout (prior customer):', priorErr.message);
       customer = prior?.stripe_customer_id ?? null;
+    }
+    // A returning monthly giver keeps their Stripe customer; make sure its
+    // email is the contact email, so the next receipts go there too.
+    if (customer && donorEmail) {
+      try {
+        await stripe.customers.update(customer, { email: donorEmail });
+      } catch (e) {
+        console.error('createDonationCheckout (customer email):', e?.type, e?.message);
+      }
     }
     const monthlyMetadata = {
       ...metadata,
@@ -152,7 +182,7 @@ export async function createDonationCheckout({ amountCents, fund, method, coverF
             },
           },
         ],
-        ...(customer ? { customer } : user?.email ? { customer_email: user.email } : {}),
+        ...(customer ? { customer } : donorEmail ? { customer_email: donorEmail } : {}),
         success_url: `${origin}/donate/thank-you/?session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${origin}/donate/`,
         metadata: monthlyMetadata,
@@ -182,7 +212,7 @@ export async function createDonationCheckout({ amountCents, fund, method, coverF
           },
         },
       ],
-      ...(user?.email ? { customer_email: user.email } : {}),
+      ...(donorEmail ? { customer_email: donorEmail } : {}),
       success_url: `${origin}/donate/thank-you/?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${origin}/donate/`,
       metadata,

@@ -187,8 +187,8 @@ export default function GivingForm({ signedInEmail, monthlyEnabled = false, port
           said plainly where the donor chooses it. */}
       {monthly && (
         <p className="mb-5 text-sm text-neutral-600">
-          Your designation is a preference. We honor it, and if ministry needs warrant it, we may use
-          your gift where it is needed most.
+          Your designation shows your preference. We give it priority, but if ministry needs require
+          it, or gifts to one area outpace its needs, we may use your gift where it&apos;s needed most.
         </p>
       )}
 
