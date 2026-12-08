@@ -165,9 +165,16 @@ export default async function VolunteerInformationPage() {
             ) : (
               <p>Next year&rsquo;s dates will be posted soon.</p>
             )}
+            {/* Setup's Arrival note (8 Dec 2026, getCampFacts). There is one
+                note per week and it is the families' time, while volunteers
+                come a day early (volunteer_arrives_on), so it is said as the
+                campers' arrival and the volunteers' own day stays as it was. */}
             <p>
               Each week volunteers arrive at camp on {arriveDay} morning and leave
-              by 3:00 PM on {leaveDay}. We will email arrival times before camp.
+              by 3:00 PM on {leaveDay}.{' '}
+              {camp?.arrivalNote
+                ? `Campers arrive ${camp.arrivalNote.replace(/\.$/, '')}. We will email your arrival time before camp.`
+                : 'We will email arrival times before camp.'}
             </p>
           </div>
         </div>

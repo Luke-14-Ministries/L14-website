@@ -975,7 +975,8 @@ function EventRow({ e, reminderMode }) {
                 <strong>Name and location</strong> show on the public pages, the family dashboard,
                 statements and emails. A blank location keeps the Carson Springs sentence on the camp
                 pages. <strong>Arrival note</strong> is the retreat page&rsquo;s Arrival line (blank:
-                6:00 PM on the first day). The <strong>campus map</strong> opens from the family
+                6:00 PM on the first day). On a camp week it is when families arrive: Camper and
+                Volunteer Information print it (blank: their usual wording). The <strong>campus map</strong> opens from the family
                 dashboard once someone is checked in.
               </li>
               <li>

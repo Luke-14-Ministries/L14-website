@@ -2,6 +2,7 @@ import Link from 'next/link';
 import BackLink, { TITLE_ROW } from '@/components/BackLink';
 import { createClient, getCurrentUser } from '@/lib/supabase/server';
 import { programOf, campKey, registrationOpen, OPEN_EVENT_COLUMNS, enrollmentOption, isWeekName } from '@/lib/events';
+import { programFullNote } from '@/lib/eventWords';
 
 export const metadata = { title: 'Register' };
 
@@ -104,6 +105,11 @@ export default async function RegisterPage() {
                   )
                 ),
               ];
+              // Staff's "full" switch on Setup (0184; 8 Dec 2026): said per
+              // event, so one full week beside an open one reads right.
+              const fullNote = programFullNote(
+                p.events.map((e) => ({ name: e.name, full: Boolean(e.waitlist_notice_at) }))
+              );
               return (
                 <div
                   key={p.key}
@@ -124,6 +130,9 @@ export default async function RegisterPage() {
                       {p.events.every((e) => isWeekName(e.name)) ? 'weeks' : 'sessions'}. You&rsquo;ll
                       choose yours on the next page.
                     </p>
+                  )}
+                  {fullNote && (
+                    <p className="mt-2 text-sm font-semibold text-amber-800">{fullNote}</p>
                   )}
                   {/* One way in (29 Oct 2026, Lawrence): a volunteer
                       registers through the same form, choosing the role

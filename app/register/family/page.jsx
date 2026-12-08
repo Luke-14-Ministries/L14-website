@@ -80,7 +80,7 @@ export default async function FamilyRegisterPage({ searchParams }) {
     );
   }
 
-  // Published Camp Celebrate weeks and their single enrollment option each.
+  // Published events (camp weeks, the retreat) and their enrollment option each.
   // RLS already limits this to published rows, so this is safe to run as the family.
   const supabase = await createClient();
   const { data: events, error: eventsError } = await supabase
@@ -174,6 +174,11 @@ export default async function FamilyRegisterPage({ searchParams }) {
             // Volunteers arrive a day early for orientation (0081).
             volunteerArrivesOn: e.volunteer_arrives_on ?? null,
             feeCents: opt.fee_cents,
+            // 8 Dec 2026: the wizard words a retreat as a retreat
+            // (eventWords), and says a week staff marked full on Setup is
+            // full (0184).
+            eventType: e.event_type ?? null,
+            full: Boolean(e.waitlist_notice_at),
           }
         : null;
     })

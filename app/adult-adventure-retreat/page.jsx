@@ -118,9 +118,12 @@ export default async function AdultAdventureRetreatPage() {
               <h1 className="mt-2 text-4xl sm:text-5xl font-bold leading-tight sm:leading-none">
                 Adult Adventure Retreat
               </h1>
+              {/* Setup's Location when staff have set it (8 Dec 2026); the
+                  page's own place otherwise. */}
               <p className="mt-4 text-xl text-white/90">
                 A retreat for independent adults with disabilities: adventure,
-                worship and community in the mountains near Gatlinburg.
+                worship and community{' '}
+                {retreat?.location ? `at ${retreat.location.replace(/\.$/, '')}.` : 'in the mountains near Gatlinburg.'}
               </p>
 
 {retreat && (

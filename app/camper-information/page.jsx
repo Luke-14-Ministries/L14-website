@@ -163,6 +163,9 @@ export default async function CamperInformationPage() {
                   <span key={w.name}>
                     <br />
                     {dayRange(w.startsOn, w.endsOn)}
+                    {/* A week's own arrival note when the weeks differ
+                        (8 Dec 2026); a shared one is said once below. */}
+                    {!camp.arrivalNote && w.arrivalNote ? ` (arrival: ${w.arrivalNote})` : ''}
                     {w.full && !camp.full ? ' (full: registering joins the waiting list)' : ''}
                     {n < camp.weeks.length - 1 ? ' and' : ''}
                   </span>
@@ -171,10 +174,19 @@ export default async function CamperInformationPage() {
             ) : (
               <p>Next year&rsquo;s dates will be posted soon.</p>
             )}
-            <p>
-              Campers arrive on {arriveDay} afternoon each week and leave before
-              lunch on {leaveDay}. We will email arrival times before camp.
-            </p>
+            {/* Setup's Arrival note when every week has the same one (8 Dec
+                2026, getCampFacts); the page's own wording otherwise. */}
+            {camp?.arrivalNote ? (
+              <p>
+                Arrival each week: {camp.arrivalNote.replace(/\.$/, '')}. Campers leave before lunch
+                on {leaveDay}.
+              </p>
+            ) : (
+              <p>
+                Campers arrive on {arriveDay} afternoon each week and leave before
+                lunch on {leaveDay}. We will email arrival times before camp.
+              </p>
+            )}
           </div>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
@@ -248,8 +260,10 @@ export default async function CamperInformationPage() {
               cannot help with personal needs, so you&rsquo;ll set meeting
               times and places to take care of those needs.)
             </p>
+            {/* The venue the Location line above names (venueFor; 8 Dec
+                2026): this said Carson Springs whatever Setup's Location was. */}
             <p>
-              Carson Springs Baptist Conference Center has beautiful
+              {venue.shortName} has beautiful
               hotel-style accommodations, and the dining hall is in the same
               building for quick and easy access.
             </p>

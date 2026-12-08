@@ -5,8 +5,13 @@ import VolunteerApplication from './VolunteerApplication';
 import BackBar from '@/components/BackBar';
 import BackLink, { TITLE_ROW } from '@/components/BackLink';
 import { isVolunteerRole } from '@/lib/roles';
+import { getCampFacts } from '@/lib/campFacts';
 
 export const metadata = { title: 'Volunteer' };
+
+// "$495", or "$495.50" when there are cents (the line said "$495" by hand).
+const wholeDollars = (cents) =>
+  `$${(cents / 100).toLocaleString('en-US', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2 })}`;
 
 // The volunteer application, for real. The sequence is: create an account,
 // register (choosing the role "Volunteer" — solo volunteers are simply a
@@ -19,12 +24,26 @@ export default async function VolunteerPage() {
 
   // ---- Logged out: explain the sequence. ----
   if (!user) {
+    // The price from Setup (8 Dec 2026), not a typed "$495". It is the camp's
+    // ENROLLMENT price (getCampFacts().priceCents, enrollmentOption()), the
+    // same figure Volunteer Information shows: a volunteer registers with the
+    // role Volunteer against that option and pays it. The volunteer option
+    // (volunteerOption(), 0069) is the zero-fee second role for someone
+    // already paying in another role, so it is never what a volunteer pays.
+    // No camp published ahead: no figure.
+    const camp = await getCampFacts();
+    const price =
+      camp?.priceCents != null
+        ? `${wholeDollars(camp.priceCents)}${camp.samePrice ? '' : ' and up'} per week`
+        : null;
     return (
       <section className="bg-neutral-50 py-12">
         <div className="container-site max-w-3xl mx-auto">
           <h1 className="text-3xl font-bold text-center">Volunteer with us</h1>
           <p className="text-center text-neutral-600 mt-3 mb-8">
-            Camp Celebrate volunteers: $495 per week, and worth every minute.
+            {price
+              ? `${camp.program} volunteers: ${price}, and worth every minute.`
+              : 'Serving at camp is worth every minute.'}
           </p>
           <div className="rounded-lg bg-white border border-neutral-200 shadow-xs p-6 mb-6">
             <h2 className="text-lg font-bold mb-3">How volunteering works</h2>

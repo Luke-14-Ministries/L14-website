@@ -39,6 +39,7 @@ import {
 } from '@/lib/format';
 import { submitFamilyRegistration } from './actions';
 import { formatDueDate, agreementText, formatDueDateShort, todayInMorristown, isWeekName } from '@/lib/events';
+import { eventWords, FULL_NOTE } from '@/lib/eventWords';
 import SupportDetailsFields from '@/components/SupportDetailsFields';
 import { emptySupport, hasFullerDetail, supportProblems } from '@/lib/support';
 import { hasPhone } from '@/lib/caregivers';
@@ -136,7 +137,7 @@ function isMinor(dob, onDay) {
 // yes (Lawrence, 26 Oct 2026: "caregiver (if attending) should be able to be
 // linked here in registration... indicate to save and come back after they
 // are registered"). Module level, never inside the wizard (CLAUDE.md).
-function CaregiverPicker({ who, choices, value, onChange, phone, onPhone, idPrefix }) {
+function CaregiverPicker({ who, choices, value, onChange, phone, onPhone, idPrefix, duringEvent = 'during camp' }) {
   const chosen = choices.find((c) => c.key === value) ?? null;
   const pickId = `${idPrefix}caregiver-who`;
   const phoneId = `${idPrefix}caregiver-phone`;
@@ -161,7 +162,7 @@ function CaregiverPicker({ who, choices, value, onChange, phone, onPhone, idPref
       {chosen && chosen.phone && (
         <p className="mt-2 text-neutral-600">
           We&rsquo;ll link {chosen.first} as {who}&rsquo;s caregiver, so staff know who to reach
-          during camp ({chosen.phone}).
+          {duringEvent} ({chosen.phone}).
         </p>
       )}
       {chosen && !chosen.phone && (
@@ -178,7 +179,7 @@ function CaregiverPicker({ who, choices, value, onChange, phone, onPhone, idPref
             className="w-full rounded-sm border border-neutral-300 bg-white px-3 py-2 sm:max-w-xs"
           />
           <p className={`mt-1 text-xs ${hasPhone(phone) ? 'text-neutral-500' : 'text-amber-800'}`}>
-            A linked caregiver needs a phone number so staff can reach them during camp. Without one
+            A linked caregiver needs a phone number so staff can reach them {duringEvent}. Without one
             we&rsquo;ll save the registration and you can link {chosen.first} later on Manage
             household.
           </p>
@@ -387,12 +388,15 @@ const shownName = (m, i) =>
     : `Person ${i + 1}`;
 const fullNames = (list) => list.map((m) => `${m.firstName} ${m.lastName}`.trim()).join(', ');
 
-function sessionNeeds({ week }) {
+// `words` (eventWords, 8 Dec 2026): camp words for a camp week, retreat words
+// for the retreat. A retreat registrant read "Please choose a camp week".
+const CAMP_WORDS = eventWords([]);
+function sessionNeeds({ week, words = CAMP_WORDS }) {
   if (week?.eventId && week?.optionId) return [];
-  return [{ chip: 'a session', message: 'Please choose a camp week before submitting.' }];
+  return [{ chip: 'a session', message: words.chooseMessage }];
 }
 
-function familyNeeds({ family }) {
+function familyNeeds({ family, words = CAMP_WORDS }) {
   const out = [];
   // The card said "Complete ✓" with no phone or address (Lawrence, 4 Nov
   // 2026), while every field but Home church reads as required. Who to call
@@ -406,7 +410,7 @@ function familyNeeds({ family }) {
   if (missing.length > 0) {
     out.push({
       chip: missing.join(', '),
-      message: `Please add ${missing.join(', ')} in “Your family or group”. That is how camp staff reach you.`,
+      message: `Please add ${missing.join(', ')} in “Your family or group”. That is how ${words.staff} reach you.`,
     });
   }
   // A malformed email is worth catching here rather than after a
@@ -422,13 +426,13 @@ function familyNeeds({ family }) {
     out.push({
       chip: 'a mailing address',
       confirm:
-        'No full mailing address entered (street, city, state and ZIP).\n\nCamp staff use it for anything sent by mail. Save anyway?',
+        `No full mailing address entered (street, city, state and ZIP).\n\n${words.Staff} use it for anything sent by mail. Save anyway?`,
     });
   }
   return out;
 }
 
-function peopleNeeds({ members, week }) {
+function peopleNeeds({ members, week, words = CAMP_WORDS }) {
   const out = [];
   // Each adult's email for the background check (13-14 Nov 2026). An address
   // that isn't one is HARD. A missing or shared one is SOFT (Lawrence, 14 Nov
@@ -446,7 +450,7 @@ function peopleNeeds({ members, week }) {
     out.push({
       chip: `an email for ${whoList(soft.map((p) => p.name.split(' ')[0]))}`,
       confirm:
-        `A background check is required for nearly every adult coming to camp. ${list} ${names.length === 1 ? 'doesn’t have' : 'don’t have'} an email address of ${names.length === 1 ? 'their' : 'their'} own here, so camp staff can’t send the background check yet.\n\n` +
+        `A background check is required for nearly every adult ${words.comingTo}. ${list} ${names.length === 1 ? 'doesn’t have' : 'don’t have'} an email address of ${names.length === 1 ? 'their' : 'their'} own here, so ${words.staff} can’t send the background check yet.\n\n` +
         'If you have concerns, you can submit now and email info@luke14ministries.net to talk it over or ask about a waiver. Otherwise, press Cancel and add the email in “Who’s coming”.\n\nSubmit without it?',
     });
   }
@@ -503,7 +507,7 @@ function peopleNeeds({ members, week }) {
   if (missingDob.length > 0) {
     out.push({
       chip: `a date of birth for ${whoList(missingDob.map((m) => m.firstName.trim()))}`,
-      confirm: `No date of birth entered for ${fullNames(missingDob)}.\n\nBirth dates help us tell family members apart, and help program leaders at camp plan the right activities and accommodations. Save anyway?`,
+      confirm: `No date of birth entered for ${fullNames(missingDob)}.\n\nBirth dates help us tell family members apart, and help ${words.leadersAt} plan the right activities and accommodations. Save anyway?`,
     });
   }
   // Same soft requirement for sex: program leaders use it for volunteer
@@ -512,7 +516,7 @@ function peopleNeeds({ members, week }) {
   if (missingSex.length > 0) {
     out.push({
       chip: `sex for ${whoList(missingSex.map((m) => m.firstName.trim()))}`,
-      confirm: `Sex not selected for ${fullNames(missingSex)}.\n\nCamp leaders use it for room assignments, volunteer pairing and program planning. Save anyway?`,
+      confirm: `Sex not selected for ${fullNames(missingSex)}.\n\n${words.Leaders} use it for room assignments, volunteer pairing and program planning. Save anyway?`,
     });
   }
   return out;
@@ -787,8 +791,10 @@ export default function FamilyWizard({
   // place). Lawrence, 26 Oct 2026.
   const [openCards, setOpenCards] = useState(() => {
     if (!isUpdate) return Object.fromEntries(CARD_KEYS.map((k) => [k, true]));
+    const startWeek = weeks[startWeekIdx(weeks, existing)] ?? weeks[0];
     const { needs } = cardNeeds({
-      week: weeks[startWeekIdx(weeks, existing)] ?? weeks[0],
+      week: startWeek,
+      words: eventWords(startWeek ? [startWeek.eventType] : []),
       family: startFamily(existing, defaultEmail),
       members: startMembers(existing),
       agreements,
@@ -823,6 +829,10 @@ export default function FamilyWizard({
   // "week" when every choice is a camp week, as the register page says
   // (23 Nov 2026); "session" for anything else.
   const unit = weeks.length > 0 && weeks.every((w) => isWeekName(w.name)) ? 'week' : 'session';
+  // Camp or retreat words for the event on screen (8 Dec 2026), the way the
+  // emails pick them (theEvent() in lib/reminders/templates.js). A retreat
+  // registrant read "coming to camp" and "choose a camp week".
+  const words = eventWords(week ? [week.eventType] : weeks.map((w) => w.eventType));
 
   // The capacity a signature is given in is only a QUESTION when the answer
   // is not already on the form. Testing, 25 Aug: a registration containing a
@@ -872,6 +882,7 @@ export default function FamilyWizard({
   // needs -- worked out on every render from the same rules the submit uses.
   const { facts, needs, notStarted } = cardNeeds({
     week,
+    words,
     family,
     members,
     agreements,
@@ -1256,8 +1267,8 @@ export default function FamilyWizard({
           })()}
           <strong>{week?.name}</strong>.{' '}
           {isUpdate
-            ? 'Camp staff can see what changed and will follow up if anything needs attention.'
-            : 'Camp staff will review your registration and follow up.'}
+            ? `${words.Staff} can see what changed and will follow up if anything needs attention.`
+            : `${words.Staff} will review your registration and follow up.`}
         </p>
         {/* The required deposit (Larry, 24 Aug), asked for at the moment the
             family is most ready to hear it -- right after "you're in". Not a
@@ -1305,7 +1316,7 @@ export default function FamilyWizard({
               deposit.
             </p>
             <p className="mt-1 text-sm">
-              Your registration is saved. Camp staff approve it once the deposit
+              Your registration is saved. {words.Staff} approve it once the deposit
               ({`$${Math.round((result.depositPerPersonCents ?? 5000) / 100)}`} a person) arrives.
               You can pay it from &ldquo;Ways to pay&rdquo; on your dashboard in about a minute.
               The rest can be paid all at once, in parts, or with a payment plan, at no extra fee.
@@ -1317,7 +1328,7 @@ export default function FamilyWizard({
                   <strong>{formatDueDate(result.balanceDue)}</strong>.
                 </>
               ) : (
-                'Camp staff will be in touch about the balance due date.'
+                `${words.Staff} will be in touch about the balance due date.`
               )}
             </p>
           </div>
@@ -1387,8 +1398,8 @@ export default function FamilyWizard({
         <p className="mt-3 text-neutral-700">
           {/* Reworded 29 Oct 2026 (Lawrence). The {' '} keeps "details" and
               "for" apart: JSX drops the line break after a closing tag. */}
-          <strong>Also before camp:</strong> a photo of each person attending. It&rsquo;s a big
-          help to staff in coordinating details at registration and during camp, and it is
+          <strong>Also {words.beforeEvent}:</strong> a photo of each person attending. It&rsquo;s a big
+          help to staff in coordinating details at registration and {words.duringEvent}, and it is
           required for your registration to be approved. Open <em>Review support and medical details</em>{' '}
           for each person on your dashboard to add one, and to change anything you told us
           today.
@@ -1466,6 +1477,11 @@ export default function FamilyWizard({
                 />
                 <span>
                   <span className="font-semibold">{fmtWeek(w)}</span>
+                  {/* Staff's "full" switch on Setup (0184; 8 Dec 2026),
+                      per week, so an open week beside it still reads open. */}
+                  {w.full && (
+                    <span className="block text-sm font-semibold text-amber-800">{FULL_NOTE}</span>
+                  )}
                   {w.volunteerArrivesOn && (
                     <span className="block text-xs text-neutral-500">
                       Volunteers arrive {formatDueDateShort(w.volunteerArrivesOn)}, a day
@@ -1512,7 +1528,7 @@ export default function FamilyWizard({
         onToggle={toggleCard('family')}
         status={statusOf('family')}
         title="Your family or group"
-        subtitle="We've filled in what we know from your account. The primary contact is who camp staff will call or email about this registration. If that should be someone else, change the details below."
+        subtitle={`We've filled in what we know from your account. The primary contact is who ${words.staff} will call or email about this registration. If that should be someone else, change the details below.`}
       >
         {/* Every box has an id its label points at, and the contact boxes say
             what they are (autoComplete), so a browser's autofill puts the
@@ -1707,7 +1723,7 @@ export default function FamilyWizard({
             <p className="font-semibold">A background check for every adult</p>
             <p className="mt-1">
               For everyone&rsquo;s safety, Luke 14 does a background check on every adult (18 or
-              older) coming to camp: volunteers, family members and campers. Each adult needs an email
+              older) {words.comingTo}: volunteers, family members and campers. Each adult needs an email
               address below. Our background check provider, VolunteerBadge, will email them a link to
               its secure site, where they give permission and fill in their details. We never see
               Social Security numbers.
@@ -1878,9 +1894,9 @@ export default function FamilyWizard({
                     const who = m.firstName.trim() || 'This person';
                     let hint = '';
                     if (m.role === 'Volunteer child' && a !== null && a >= VOLUNTEER_CHILD_UNDER) {
-                      hint = `${who} will be ${a} at camp. Volunteer child is for under 16, so Volunteer may fit better. Camp staff will check.`;
+                      hint = `${who} will be ${a} ${words.atEvent}. Volunteer child is for under 16, so Volunteer may fit better. ${words.Staff} will check.`;
                     } else if (m.role === 'Volunteer' && a !== null && a < VOLUNTEER_CHILD_UNDER) {
-                      hint = `${who} will be ${a} at camp. A volunteer under 16 registers as Volunteer child (under 16).`;
+                      hint = `${who} will be ${a} ${words.atEvent}. A volunteer under 16 registers as Volunteer child (under 16).`;
                     } else if (
                       m.role === 'Volunteer child' &&
                       !members.some(
@@ -2174,6 +2190,7 @@ export default function FamilyWizard({
                       caregiverSlot={
                         <CaregiverPicker
                           who={who}
+                          duringEvent={words.duringEvent}
                           // Everyone else named on the form who is not a child.
                           choices={members
                             .filter(
@@ -2244,7 +2261,7 @@ export default function FamilyWizard({
         onToggle={toggleCard('notes')}
         status={statusOf('notes')}
         title="Anything else about this registration?"
-        subtitle="Optional. For camp staff, about the registration as a whole. A note about one person goes with their details above."
+        subtitle={`Optional. For ${words.staff}, about the registration as a whole. A note about one person goes with their details above.`}
       >
         <textarea
           className={input}

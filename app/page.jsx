@@ -1,6 +1,7 @@
 import Link from 'next/link';
 import { asset } from '@/lib/site';
 import { getCampFacts, getRetreatFacts } from '@/lib/campFacts';
+import { homeRegistrationLine } from '@/lib/eventWords';
 
 // The home page, revised 10 Nov 2026 after a side-by-side review against the
 // live Squarespace site (Lawrence: "implement all of those suggestions"):
@@ -17,12 +18,9 @@ import { getCampFacts, getRetreatFacts } from '@/lib/campFacts';
 
 // What a program card says about registration, from the events on Setup
 // (getCampFacts / getRetreatFacts). Nothing when Setup has no event ahead.
-function registrationLine(facts) {
-  if (!facts) return null;
-  if (facts.state === 'open') return 'Registration open';
-  if (facts.state === 'soon') return facts.opensOn ? `Registration opens ${facts.opensOn}` : 'Registration opens soon';
-  return null;
-}
+// Since 8 Dec 2026 it says when staff have marked the event (or one week)
+// full on Setup: homeRegistrationLine() in lib/eventWords.js.
+const registrationLine = homeRegistrationLine;
 
 function ProgramCard({ title, line, status, href, image }) {
   return (
