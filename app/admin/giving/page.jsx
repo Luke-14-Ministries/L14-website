@@ -7,6 +7,8 @@ import { dayInMorristown, formatDay } from '@/lib/events';
 import GivingExportBar from './GivingExportBar';
 import { paymentStatusPill } from '@/lib/payments';
 import { DONATION_FUNDS } from '@/lib/funds';
+import { monthlyGivingMode } from '@/lib/giving';
+import Pill from '@/components/Pill';
 
 export const metadata = { title: 'Giving · Staff Admin' };
 
@@ -38,7 +40,7 @@ export default async function AdminGivingPage({ searchParams }) {
   const supabase = await createClient();
   const { data: gifts, error } = await supabase
     .from('gifts')
-    .select('donor_name, email, amount_cents, fund, method, status, received_on, created_at, note')
+    .select('donor_name, email, amount_cents, fund, method, status, received_on, created_at, note, recurring_gift_id')
     .order('created_at', { ascending: false });
   // CLAUDE.md: never turn a query error into an empty list -- the totals would
   // read as "no gifts".
@@ -83,15 +85,27 @@ export default async function AdminGivingPage({ searchParams }) {
   if (fFrom) statementQs.set('from', fFrom);
   if (fTo) statementQs.set('to', fTo);
   const statementHref = `/admin/giving/statements/${statementQs.size ? `?${statementQs}` : ''}`;
+  // Monthly gifts (0192): the page's link once the flag is past off, or as
+  // soon as any monthly charge is on file. With the flag off and none on
+  // file, this page is as it was.
+  const showMonthly =
+    monthlyGivingMode(process.env.MONTHLY_GIVING) !== 'off' || allGifts.some((g) => g.recurring_gift_id);
 
   return (
     <div>
       <AdminPageHeader
         title="Giving"
         actions={
-          <a href={statementHref} className="btn-outline btn-sm">
-            Year-end statements (print)
-          </a>
+          <>
+            {showMonthly && (
+              <a href="/admin/giving/monthly/" className="btn-outline btn-sm">
+                Monthly gifts
+              </a>
+            )}
+            <a href={statementHref} className="btn-outline btn-sm">
+              Year-end statements (print)
+            </a>
+          </>
         }
         intro={
           <>
@@ -196,6 +210,12 @@ export default async function AdminGivingPage({ searchParams }) {
                     <br />
                     <span className="font-semibold">{money(g.amount_cents)}</span>
                     <span className="text-neutral-500"> · {METHOD_LABEL[g.method] ?? g.method}</span>
+                    {g.recurring_gift_id && (
+                      <>
+                        {' '}
+                        <Pill tone="info">Monthly</Pill>
+                      </>
+                    )}
                   </span>
                   <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${paymentStatusPill(g.status).cls}`}>
                     {paymentStatusPill(g.status).text}

@@ -29,6 +29,7 @@ import { depositDueNow, supportState, volunteerApplicationNeeded } from '@/lib/f
 import { rejectedOutsideView } from '@/lib/rejectedUploads';
 import { CHOOSES_ACTIVITIES } from '@/lib/activityRoles';
 import { isVolunteerRole, FAMILY_ROLE_LABEL as ROLE_LABEL } from '@/lib/roles';
+import MonthlyGiftCard from './MonthlyGiftCard';
 
 export const metadata = { title: 'Dashboard' };
 
@@ -768,6 +769,18 @@ export default async function DashboardPage({ searchParams }) {
     .order('created_at', { ascending: false });
   if (giftError) throw new Error(`Your giving: ${giftError.message}`);
   const myGifts = giftRows ?? [];
+  // This login's monthly gifts that are still running (0192), the same
+  // explicit profile filter. Shown whatever MONTHLY_GIVING says, so a donor
+  // can always reach the Manage button for a gift they already have.
+  const { data: monthlyRows, error: monthlyError } = await supabase
+    .from('recurring_gifts')
+    .select('id, amount_cents, fund, status, next_charge_on, cancel_at_period_end')
+    .eq('profile_id', user.id)
+    .neq('status', 'canceled')
+    .order('created_at', { ascending: false });
+  if (monthlyError) throw new Error(`Your monthly gift: ${monthlyError.message}`);
+  const myMonthly = monthlyRows ?? [];
+  const givingNotice = typeof params?.giving === 'string' ? params.giving : '';
   const givenTotal = myGifts
     .filter((g) => g.status === 'succeeded' || g.status === 'processing')
     .reduce((s, g) => s + (g.amount_cents ?? 0), 0);
@@ -776,7 +789,7 @@ export default async function DashboardPage({ searchParams }) {
   // families (contributions are ~84% of revenue on the 2024 Form 990). A
   // donor with no registrations gets a giving-first dashboard; a camp family
   // sees registrations first. One login, emphasis to match the person.
-  const donorFirst = regs.length === 0 && myGifts.length > 0;
+  const donorFirst = regs.length === 0 && (myGifts.length > 0 || myMonthly.length > 0);
 
   const PAY_METHOD_LABEL = {
     card: 'Card',
@@ -2016,7 +2029,7 @@ export default async function DashboardPage({ searchParams }) {
           </RegistrationsPanel>
 
           {/* Giving -- real history, giving-first for donors */}
-          <div className={`rounded-lg bg-white border border-neutral-200 shadow-xs p-6 ${donorFirst ? 'order-1' : 'order-3'}`}>
+          <div id="giving" className={`rounded-lg bg-white border border-neutral-200 shadow-xs p-6 ${donorFirst ? 'order-1' : 'order-3'}`}>
             <div className="flex flex-wrap items-baseline justify-between gap-2 mb-4">
               <h2 className="text-xl font-bold">My Giving</h2>
               {givenTotal > 0 && (
@@ -2025,6 +2038,10 @@ export default async function DashboardPage({ searchParams }) {
                 </span>
               )}
             </div>
+
+            {(myMonthly.length > 0 || givingNotice) && (
+              <MonthlyGiftCard gifts={myMonthly} notice={givingNotice} />
+            )}
 
             {myGifts.length === 0 ? (
               <p className="text-neutral-500">

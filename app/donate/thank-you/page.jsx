@@ -20,6 +20,8 @@ export default async function DonateThankYouPage({ searchParams }) {
 
   let amount = null;
   let pending = false;
+  // A monthly gift's session (0192): mode subscription, metadata.monthly.
+  let monthly = false;
   const stripe = getStripe();
   if (stripe && sessionId) {
     try {
@@ -30,6 +32,7 @@ export default async function DonateThankYouPage({ searchParams }) {
       if (s.metadata?.gift === '1') {
         amount = s.amount_total;
         pending = s.payment_status !== 'paid';
+        monthly = s.mode === 'subscription' && s.metadata?.monthly === '1';
       }
     } catch {
       /* generic message */
@@ -41,7 +44,24 @@ export default async function DonateThankYouPage({ searchParams }) {
       <div className="container-site max-w-md mx-auto">
         <div className="rounded-lg border border-neutral-200 shadow-sm bg-white p-6 sm:p-8 text-center">
           <div className="text-4xl mb-2">💛</div>
-          <h1 className="text-3xl font-bold mb-3">Thank you for your gift!</h1>
+          <h1 className="text-3xl font-bold mb-3">
+            {monthly ? 'Thank you for giving monthly!' : 'Thank you for your gift!'}
+          </h1>
+          {monthly ? (
+            <p className="text-neutral-700">
+              {amount != null ? (
+                <>
+                  Your monthly gift of <strong>{dollars(amount)}</strong> has started.
+                </>
+              ) : (
+                <>Your monthly gift has started.</>
+              )}{' '}
+              {pending
+                ? "Bank transfers can take a few days to clear. We'll email a receipt when each gift is received."
+                : "A receipt is on its way to your email, and you'll get one each month."}{' '}
+              The link to cancel or change your card is in each receipt.
+            </p>
+          ) : (
           <p className="text-neutral-700">
             {amount != null ? (
               <>
@@ -55,6 +75,7 @@ export default async function DonateThankYouPage({ searchParams }) {
               ? 'Bank transfers can take a few days to clear. There is nothing more for you to do.'
               : 'A receipt for your records is on its way to your email.'}
           </p>
+          )}
           <p className="mt-4 text-neutral-700">
             Your generosity helps families affected by disability find community and
             connection. Thank you for being part of this.

@@ -1,8 +1,10 @@
 'use client';
 
 // The live giving form. Hands off to Stripe's hosted checkout -- no card
-// details ever touch this site. One-time gifts are live; monthly recurring
-// giving is a planned addition and is shown honestly as coming soon.
+// details ever touch this site. One-time gifts are live. Monthly gifts (0192,
+// 8 Dec 2026) are behind MONTHLY_GIVING: the page passes monthlyEnabled only
+// when this visitor may see them, and without it the form is exactly as it
+// was, with the "Monthly · soon" button.
 
 import { useState, useTransition } from 'react';
 import Link from 'next/link';
@@ -10,11 +12,15 @@ import { createDonationCheckout } from './actions';
 import { BANK_SIGN_IN_NOTE, coverFeeCents, dollars } from '@/lib/payments';
 import Turnstile, { turnstileEnabled } from '@/components/Turnstile';
 import { DONATION_FUNDS } from '@/lib/funds';
+import { MONTHLY_MIN_CENTS, MONTHLY_PRESETS, ONE_TIME_MIN_CENTS, ONE_TIME_PRESETS } from '@/lib/giving';
 
-const presets = [25, 50, 100, 250, 500];
 const funds = DONATION_FUNDS;
 
-export default function GivingForm({ signedInEmail }) {
+export default function GivingForm({ signedInEmail, monthlyEnabled = false, portalUrl = null }) {
+  const [frequency, setFrequency] = useState('once');
+  const monthly = monthlyEnabled && frequency === 'monthly';
+  const presets = monthly ? MONTHLY_PRESETS : ONE_TIME_PRESETS;
+  const minCents = monthly ? MONTHLY_MIN_CENTS : ONE_TIME_MIN_CENTS;
   const [amount, setAmount] = useState(50);
   const [custom, setCustom] = useState('');
   const [fund, setFund] = useState(funds[0]);
@@ -31,7 +37,7 @@ export default function GivingForm({ signedInEmail }) {
   const baseCents = Math.round(effective * 100);
   // What covering the fee WOULD add -- always computed, so the checkbox label
   // shows the real number before the person decides, not $0.00.
-  const prospectiveFee = baseCents >= 100 ? coverFeeCents(baseCents, method) : 0;
+  const prospectiveFee = baseCents >= minCents ? coverFeeCents(baseCents, method) : 0;
   const feeCents = coverFee ? prospectiveFee : 0;
   const totalCents = baseCents + feeCents;
 
@@ -49,6 +55,7 @@ export default function GivingForm({ signedInEmail }) {
         method,
         coverFee,
         captchaToken,
+        frequency: monthly ? 'monthly' : 'once',
       });
       if (!res.ok) {
         setError(res.error);
@@ -96,19 +103,45 @@ export default function GivingForm({ signedInEmail }) {
         </div>
       )}
 
-      <div className="flex rounded-sm overflow-hidden border border-brand mb-5">
-        <button type="button" className="flex-1 py-2.5 font-semibold bg-brand text-white">
-          One-Time
-        </button>
-        <button
-          type="button"
-          disabled
-          title="Monthly giving is coming soon"
-          className="flex-1 py-2.5 font-semibold bg-white text-neutral-400 cursor-not-allowed"
-        >
-          Monthly <span className="text-xs">· soon</span>
-        </button>
-      </div>
+      {monthlyEnabled ? (
+        <div className="flex rounded-sm overflow-hidden border border-brand mb-5" role="group" aria-label="How often">
+          {[
+            ['once', 'One-Time', 50],
+            ['monthly', 'Monthly', 25],
+          ].map(([v, label, start]) => (
+            <button
+              key={v}
+              type="button"
+              aria-pressed={frequency === v}
+              onClick={() => {
+                if (frequency === v) return;
+                setFrequency(v);
+                setAmount(start);
+                setCustom('');
+              }}
+              className={`flex-1 py-2.5 font-semibold ${
+                frequency === v ? 'bg-brand text-white' : 'bg-white text-brand hover:bg-brand-light'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="flex rounded-sm overflow-hidden border border-brand mb-5">
+          <button type="button" className="flex-1 py-2.5 font-semibold bg-brand text-white">
+            One-Time
+          </button>
+          <button
+            type="button"
+            disabled
+            title="Monthly giving is coming soon"
+            className="flex-1 py-2.5 font-semibold bg-white text-neutral-400 cursor-not-allowed"
+          >
+            Monthly <span className="text-xs">· soon</span>
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-3 sm:grid-cols-5 gap-2 mb-3">
         {presets.map((p) => (
@@ -131,9 +164,10 @@ export default function GivingForm({ signedInEmail }) {
       </div>
       <input
         type="number"
-        min="1"
+        min={monthly ? '5' : '1'}
         step="0.01"
-        placeholder="Custom amount"
+        placeholder={monthly ? 'Custom amount ($5 minimum)' : 'Custom amount'}
+        aria-label={monthly ? 'Custom monthly amount' : undefined}
         value={custom}
         onChange={(e) => setCustom(e.target.value)}
         className="w-full rounded-sm border border-neutral-300 px-4 py-2.5 mb-5"
@@ -143,12 +177,20 @@ export default function GivingForm({ signedInEmail }) {
       <select
         value={fund}
         onChange={(e) => setFund(e.target.value)}
-        className="w-full rounded-sm border border-neutral-300 px-4 py-2.5 mb-5"
+        className={`w-full rounded-sm border border-neutral-300 px-4 py-2.5 ${monthly ? 'mb-2' : 'mb-5'}`}
       >
         {funds.map((f) => (
           <option key={f}>{f}</option>
         ))}
       </select>
+      {/* Lawrence, 8 Dec 2026: for a monthly gift the fund is a preference,
+          said plainly where the donor chooses it. */}
+      {monthly && (
+        <p className="mb-5 text-sm text-neutral-600">
+          Your designation is a preference. We honor it, and if ministry needs warrant it, we may use
+          your gift where it is needed most.
+        </p>
+      )}
 
       <label className="block font-semibold mb-1.5">Payment method</label>
       <div className="flex gap-2 mb-4">
@@ -198,13 +240,36 @@ export default function GivingForm({ signedInEmail }) {
         </p>
       )}
 
-      <button type="submit" disabled={pending || baseCents < 100} className="btn-gold w-full text-lg">
-        {pending ? 'Starting…' : `Give ${dollars(totalCents)}`}
+      <button type="submit" disabled={pending || baseCents < minCents} className="btn-gold w-full text-lg">
+        {pending ? 'Starting…' : monthly ? `Give ${dollars(totalCents)} monthly` : `Give ${dollars(totalCents)}`}
       </button>
-      <p className="mt-3 text-sm text-neutral-500 text-center">
-        Secure checkout by Stripe. Luke 14 Ministries is a registered 501(c)(3).
-        Donations are tax-deductible, and we&rsquo;ll email you a receipt.
-      </p>
+      {monthly ? (
+        <p className="mt-3 text-sm text-neutral-500 text-center">
+          Secure checkout by Stripe. We&rsquo;ll charge {dollars(totalCents)} each month, starting today,
+          and email you a receipt each time.{' '}
+          {signedInEmail ? (
+            <>You can cancel or change your card any time from your dashboard.</>
+          ) : (
+            <>You can cancel or change your card any time with the link in each receipt.</>
+          )}
+        </p>
+      ) : (
+        <p className="mt-3 text-sm text-neutral-500 text-center">
+          Secure checkout by Stripe. Luke 14 Ministries is a registered 501(c)(3).
+          Donations are tax-deductible, and we&rsquo;ll email you a receipt.
+        </p>
+      )}
+      {/* For guests who already give monthly: Stripe's portal login emails
+          them a link to cancel or change their card. Only with the flag. */}
+      {portalUrl && (
+        <p className="mt-2 text-sm text-neutral-500 text-center">
+          Already give monthly?{' '}
+          <a href={portalUrl} className="underline" target="_blank" rel="noopener">
+            Cancel or change your card
+          </a>
+          .
+        </p>
+      )}
     </form>
   );
 }

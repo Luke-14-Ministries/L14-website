@@ -10,6 +10,14 @@
 // "Cover the fee" on a GIFT simply increases the gift -- it is all donation,
 // all deductible -- so the total is recorded as one amount rather than being
 // tracked separately the way camp-payment fee covers are.
+//
+// MONTHLY GIFTS (0192, Lawrence 8 Dec 2026): frequency 'monthly' starts a
+// Stripe subscription instead, behind MONTHLY_GIVING (off / staff / on; the
+// server checks it again here, whatever the form sent). $5 minimum, the same
+// cap. The subscription's own metadata carries the fund and the amounts, so
+// stripe-giving-webhook can record every month's charge from it. The live
+// stripe-webhook ignores these sessions: it records a gift only with a
+// PaymentIntent, and a subscription-mode session has none.
 
 import { headers } from 'next/headers';
 import { createClient } from '@/lib/supabase/server';
@@ -18,31 +26,38 @@ import { coverFeeCents } from '@/lib/payments';
 import { verifyTurnstile } from '@/lib/turnstile';
 import { siteOrigin } from '@/lib/origin';
 import { DONATION_FUNDS } from '@/lib/funds';
+import { giftAmountProblem, monthlyGivingMode, monthlyOffered } from '@/lib/giving';
+import { getStaff } from '@/lib/staff';
 
 // The server-side whitelist is the same list the form shows (lib/funds.js).
 // Imported, not exported from here: a 'use server' file may only export async
 // functions -- any other export crashes the page at runtime.
 const FUNDS = DONATION_FUNDS;
 
-// The largest gift taken online (security audit L2, 18 Oct 2026). Above it,
-// card testers get an easy probe and Stripe answers with its own raw error;
-// a gift that size is a conversation with the ministry anyway.
-const MAX_GIFT_CENTS = 50_000_00;
+// The minimums and the cap (security audit L2, 18 Oct 2026: $50,000 online,
+// because above it card testers get an easy probe) are lib/giving.js, shared
+// with the form.
 
-export async function createDonationCheckout({ amountCents, fund, method, coverFee, captchaToken }) {
+export async function createDonationCheckout({ amountCents, fund, method, coverFee, captchaToken, frequency = 'once' }) {
   if (method !== 'card' && method !== 'bank') {
     return { ok: false, error: 'Please choose a payment method.' };
   }
+  if (frequency !== 'once' && frequency !== 'monthly') {
+    return { ok: false, error: 'Please choose One-Time or Monthly.' };
+  }
+  const monthly = frequency === 'monthly';
+  if (monthly) {
+    // The flag, checked here as well as on the page: with it off a crafted
+    // request is refused, and with it on "staff" only signed-in staff pass.
+    const mode = monthlyGivingMode(process.env.MONTHLY_GIVING);
+    const staff = mode === 'staff' ? await getStaff() : null;
+    if (!monthlyOffered(mode, Boolean(staff))) {
+      return { ok: false, error: 'Monthly giving is not available yet. Please choose One-Time.' };
+    }
+  }
   const base = Math.round(Number(amountCents));
-  if (!Number.isFinite(base) || base < 100) {
-    return { ok: false, error: 'Please enter a gift of at least $1.00.' };
-  }
-  if (base > MAX_GIFT_CENTS) {
-    return {
-      ok: false,
-      error: 'For a gift over $50,000, please contact the ministry and we\'ll arrange it with you directly.',
-    };
-  }
+  const amountProblem = giftAmountProblem(base, frequency);
+  if (amountProblem) return { ok: false, error: amountProblem };
   const chosenFund = FUNDS.includes(fund) ? fund : FUNDS[0];
   // After the amount checks, so the cap's own sentence shows even where Stripe
   // is not configured (a local test machine).
@@ -97,6 +112,61 @@ export async function createDonationCheckout({ amountCents, fund, method, coverF
     method,
     profile_id: user?.id ?? '',
   };
+
+  if (monthly) {
+    // A signed-in donor who already has a Stripe customer from an earlier
+    // monthly gift keeps it, so one portal shows all their monthly gifts.
+    // Their own rows only (an explicit profile filter, not RLS alone: staff
+    // with Giving read can read every row).
+    let customer = null;
+    if (user) {
+      const { data: prior, error: priorErr } = await supabase
+        .from('recurring_gifts')
+        .select('stripe_customer_id')
+        .eq('profile_id', user.id)
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      // Not fatal: Stripe makes a new customer instead, and the error is logged.
+      if (priorErr) console.error('createDonationCheckout (prior customer):', priorErr.message);
+      customer = prior?.stripe_customer_id ?? null;
+    }
+    const monthlyMetadata = {
+      ...metadata,
+      monthly: '1',
+      gift_cents: String(base),
+      fee_cover_cents: String(fee),
+    };
+    try {
+      const session = await stripe.checkout.sessions.create({
+        mode: 'subscription',
+        allowed_payment_method_types: method === 'bank' ? ['us_bank_account'] : ['card'],
+        line_items: [
+          {
+            quantity: 1,
+            price_data: {
+              currency: 'usd',
+              unit_amount: total,
+              recurring: { interval: 'month' },
+              product_data: { name: `Monthly donation: ${chosenFund}` },
+            },
+          },
+        ],
+        ...(customer ? { customer } : user?.email ? { customer_email: user.email } : {}),
+        success_url: `${origin}/donate/thank-you/?session_id={CHECKOUT_SESSION_ID}`,
+        cancel_url: `${origin}/donate/`,
+        metadata: monthlyMetadata,
+        subscription_data: {
+          metadata: monthlyMetadata,
+          description: `Monthly donation to Luke 14 Ministries: ${chosenFund}`,
+        },
+      });
+      return { ok: true, url: session.url };
+    } catch (e) {
+      console.error('createDonationCheckout (monthly):', e?.type, e?.code, e?.message);
+      return { ok: false, error: 'We could not start the monthly gift. Please try again in a minute.' };
+    }
+  }
 
   try {
     const session = await stripe.checkout.sessions.create({

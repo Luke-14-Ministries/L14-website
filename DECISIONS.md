@@ -5351,3 +5351,49 @@ Still open: a family can set the contact email to **its own login email** direct
 and the wizard does it when the typed address is the login's), and no notice goes to the old address then.
 The address is already confirmed by Supabase, so it is lower risk. Closing it means routing that case
 through the same function too.
+
+## 2026-12-08 — Monthly giving, phase 1 (built, not live)
+
+Lawrence's decisions of 8 Dec: a $5 minimum and presets of $10, $25, $50, $100 and $500 (plus any amount),
+the same $50,000 online cap as a one-time gift; any fund, with the form saying the designation is a
+preference the ministry honors and may set aside if ministry needs warrant it; a receipt for every monthly
+charge and the annual statement as before; failed and cancelled gifts emailed to giving@; donors cancel or
+change their card in Stripe's Customer Portal; a flag so it can be tried on the live site first.
+
+What was built:
+
+- **`MONTHLY_GIVING`** (Vercel): `off` (the default) leaves the Donate page exactly as it was, "Monthly ·
+  soon" and all; `staff` shows Monthly to signed-in staff only; `on` to everyone. `createDonationCheckout`
+  checks it again, so a crafted request is refused.
+- **Monthly checkout** is a Stripe subscription (Checkout in subscription mode, an inline monthly price).
+  Cover-the-fee works as for one-time gifts. A signed-in donor who already has a Stripe customer from an
+  earlier monthly gift keeps it.
+- **`recurring_gifts`** (`0192`): one row per subscription, written only by the edge function. A donor
+  reads their own; Giving read sees all. Every write is in `money_change_log`, like `payment_plans`.
+- **Each month's charge is an ordinary `gifts` row** (status succeeded, `received_on` the ministry's day,
+  note "Monthly gift, given online."), so the dashboard, statements, Giving page and exports needed no new
+  rules. `gifts.stripe_invoice_id` is unique (one gift per invoice). The charge's PaymentIntent is stored
+  too, so the existing refund webhook marks a refunded monthly charge as it does a one-time gift.
+- **A new edge function, `stripe-giving-webhook`**, with its own endpoint and secret, so the live
+  `stripe-webhook` is not redeployed. It handles five events and is safe to repeat. The receipt is claimed
+  by stamping `gifts.receipt_emailed_at`; a failure notice is claimed per invoice; a cancel notice once per
+  cancellation. Gift emails come from `GIFT_FROM` and are **not** written to `message_log`: staff with
+  Registration read see that log, and who gave what belongs to the Giving grant (the one-time receipt was
+  never logged there either). Staff alerts go to `GIVING_ALERT_TO`, default giving@.
+- **The live `stripe-webhook` needs no change.** It records a gift only when the Checkout session has a
+  PaymentIntent; a subscription-mode session has none, so it answers "nothing to record" with a 200.
+  `stripe-plans-webhook` ignores these sessions too (it acts only on its own `kind` metadata), and an
+  invoice's PaymentIntent carries none of its metadata.
+- **Dashboard:** a "Your monthly gift" box in My Giving with the amount, fund, next date and **Manage
+  monthly gift**, which opens the portal for the Stripe customer on that login's own row. Guests use
+  Stripe's portal login link (`STRIPE_PORTAL_LOGIN_URL`), printed in every receipt and under the Donate
+  form when Monthly is offered.
+- **Staff:** `/admin/giving/monthly/` (Giving read): active givers and the monthly total, failed charges
+  in amber, cancelled gifts with dates. The Giving list marks monthly charges, and the CSV gains a last
+  column, Frequency.
+
+Limits of v1: changing the amount is cancel and start again (or staff change it in Stripe, which the
+webhook follows). A bank-transfer monthly gift shows on the Giving page only once it settles (the
+webhook records `invoice.paid`), not while it clears. Anything about Stripe's invoice shape on API
+`2026-09-30.endive` is written against the stripe@23 types and must be proven in test mode before the flag
+goes past `off`.

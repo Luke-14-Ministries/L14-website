@@ -2,6 +2,8 @@ import PageHero from '@/components/PageHero';
 import GivingForm from './GivingForm';
 import { asset } from '@/lib/site';
 import { createClient } from '@/lib/supabase/server';
+import { getStaff } from '@/lib/staff';
+import { monthlyGivingMode, monthlyOffered, portalLoginUrl } from '@/lib/giving';
 
 export const metadata = { title: 'Donate' };
 
@@ -19,6 +21,14 @@ export default async function DonatePage() {
   const {
     data: { user },
   } = await supabase.auth.getUser();
+
+  // Monthly giving (0192) behind MONTHLY_GIVING: off (default) shows the page
+  // exactly as before; staff shows it to signed-in staff only; on, to all.
+  // The guests' portal link (STRIPE_PORTAL_LOGIN_URL) shows only with it.
+  const mode = monthlyGivingMode(process.env.MONTHLY_GIVING);
+  const staff = mode === 'staff' && user ? await getStaff() : null;
+  const monthlyEnabled = monthlyOffered(mode, Boolean(staff));
+  const portalUrl = monthlyEnabled ? portalLoginUrl(process.env.STRIPE_PORTAL_LOGIN_URL) : null;
 
   return (
     <>
@@ -96,7 +106,11 @@ export default async function DonatePage() {
               </p>
             </div>
           </div>
-          <GivingForm signedInEmail={user?.email ?? null} />
+          <GivingForm
+            signedInEmail={user?.email ?? null}
+            monthlyEnabled={monthlyEnabled}
+            portalUrl={portalUrl}
+          />
         </div>
       </section>
     </>

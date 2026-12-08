@@ -449,6 +449,13 @@ One leader per program may be marked **lead** (`0071`/`0072`) — a label, not a
   A refund pending more than 10 days is flagged (`isStaleRefund()`, `lib/payments.js`) with
   **Re-check with Stripe** (`app/admin/payments/refundRecheckAction.js`, Payments write): it asks Stripe for
   that refund and records the status only, through the existing pending-only update path.
+- **Monthly gifts** (`0192`, 8 Dec 2026, behind `MONTHLY_GIVING` off/staff/on; **not live until Stripe
+  test mode has proven it**): a Checkout subscription from `createDonationCheckout`; `recurring_gifts`
+  (written only by `supabase/functions/stripe-giving-webhook/`, its own endpoint and secret); each charge is
+  an ordinary `gifts` row (unique `stripe_invoice_id`, receipt claimed by `receipt_emailed_at`). Rules for
+  amounts and the flag are `lib/giving.js`; the Stripe invoice readers are
+  `supabase/functions/_shared/giving_stripe.js`. The live `stripe-webhook` ignores these sessions (no
+  PaymentIntent). Gift emails never go to `message_log` (Giving grant only).
 - **Agreements are signed per person:** one `agreement_signatures` row per person per agreement,
   `signer_role` = `self` | `parent_guardian` | `legal_guardian` | `authorized_adult` (the last needs
   the signer's explicit affirmation). Written by `app/register/family/actions.js`, not the RPC;
@@ -822,3 +829,13 @@ SharePoint library *Luke 14 Ministries Team Site — Website* (Markdown in each 
 
 Repository: `CONTRIBUTING.md` (conventions), `DECISIONS.md` (the decision log),
 `supabase/PAYMENT-PLANS-SETUP.md`, `supabase/EMAIL-TEMPLATE-SNIPPETS.md`.
+
+<!-- BEGIN:nextjs-agent-rules -->
+
+# This is NOT the Next.js you know
+
+This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` (resolved from this file's directory; in monorepos the `next` package may not be visible from the repo root) before writing any code. Heed deprecation notices.
+
+This block is written and re-added by `next dev` — verify at `node_modules/next/dist/server/lib/generate-agent-files.js`. Removing it from a diff only re-creates the uncommitted change; committing it with your work keeps the tree clean.
+
+<!-- END:nextjs-agent-rules -->

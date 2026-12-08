@@ -30,7 +30,7 @@ export async function GET(request) {
   const supabase = await createClient();
   const { data: gifts, error } = await supabase
     .from('gifts')
-    .select('donor_name, email, amount_cents, fund, method, status, received_on, created_at, note')
+    .select('donor_name, email, amount_cents, fund, method, status, received_on, created_at, note, recurring_gift_id')
     .order('created_at');
   // CLAUDE.md: never turn a query error into an empty list -- an empty file
   // would read as "no gifts" to the treasurer.
@@ -71,7 +71,9 @@ export async function GET(request) {
     return csvResponse(csvQb, `luke14-giving-quickbooks-${todayInMorristown()}.csv`);
   }
 
-  const rows = [['Date', 'Donor', 'Email', 'Amount', 'Fund', 'Method', 'Status', 'Note']];
+  // Frequency, last so the earlier columns stay where a spreadsheet expects
+  // them: Monthly for a monthly gift's charge (0192), One-time otherwise.
+  const rows = [['Date', 'Donor', 'Email', 'Amount', 'Fund', 'Method', 'Status', 'Note', 'Frequency']];
   for (const g of filtered) {
     rows.push([
       giftDate(g),
@@ -82,6 +84,7 @@ export async function GET(request) {
       g.method ?? '',
       g.status ?? '',
       g.note ?? '',
+      g.recurring_gift_id ? 'Monthly' : 'One-time',
     ]);
   }
 
