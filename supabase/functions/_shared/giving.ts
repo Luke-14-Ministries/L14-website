@@ -1,7 +1,8 @@
 // Gift emails for the edge functions: the donor's receipts and notices, and
 // the alerts to the giving team. Used by stripe-giving-webhook (monthly gifts,
-// 0192) and stripe-refund-webhook (the donor's refund email, 8 Dec 2026). The one-time receipt in stripe-webhook predates this file and is left
-// where it is, so the live payment webhook is not redeployed for it.
+// 0192) and stripe-refund-webhook (the donor's refund email, 8 Dec 2026). The
+// one-time receipt in stripe-webhook predates this file and stays there; it
+// borrows only FUND_PREFERENCE_LINE (9 Dec 2026).
 //
 // Two differences from the plan emails in plans.ts, both on purpose:
 //   * the sender is GIFT_FROM (giving@ by default), and the footer is the

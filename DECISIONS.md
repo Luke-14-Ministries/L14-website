@@ -5419,3 +5419,10 @@ so no migration; a failed email is logged, not retried. Not to `message_log`, li
 refund still emails no one. Both Stripe giving functions were redeployed for it and for the new designation
 wording in monthly receipts.
 
+
+## 9 Dec 2026 — The designation is a preference for one-time gifts too
+
+Lawrence: the Donate form's line that a designation is a preference ("We give it priority, but if ministry needs
+require it, or gifts to one area outpace its needs, we may use your gift where it's needed most") now shows for
+every gift, not only monthly ones, and the one-time receipt from `stripe-webhook` prints it too, from the same
+`FUND_PREFERENCE_LINE` in `_shared/giving.ts` the monthly receipts use.

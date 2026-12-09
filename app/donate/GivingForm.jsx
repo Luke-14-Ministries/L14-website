@@ -177,20 +177,18 @@ export default function GivingForm({ signedInEmail, monthlyEnabled = false, port
       <select
         value={fund}
         onChange={(e) => setFund(e.target.value)}
-        className={`w-full rounded-sm border border-neutral-300 px-4 py-2.5 ${monthly ? 'mb-2' : 'mb-5'}`}
+        className="w-full rounded-sm border border-neutral-300 px-4 py-2.5 mb-2"
       >
         {funds.map((f) => (
           <option key={f}>{f}</option>
         ))}
       </select>
-      {/* Lawrence, 8 Dec 2026: for a monthly gift the fund is a preference,
-          said plainly where the donor chooses it. */}
-      {monthly && (
-        <p className="mb-5 text-sm text-neutral-600">
-          Your designation shows your preference. We give it priority, but if ministry needs require
-          it, or gifts to one area outpace its needs, we may use your gift where it&apos;s needed most.
-        </p>
-      )}
+      {/* Lawrence, 8 Dec 2026: the fund is a preference, said plainly where the
+          donor chooses it; for one-time gifts too since 9 Dec 2026. */}
+      <p className="mb-5 text-sm text-neutral-600">
+        Your designation shows your preference. We give it priority, but if ministry needs require
+        it, or gifts to one area outpace its needs, we may use your gift where it&apos;s needed most.
+      </p>
 
       <label className="block font-semibold mb-1.5">Payment method</label>
       <div className="flex gap-2 mb-4">
