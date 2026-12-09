@@ -42,6 +42,7 @@ import {
   giftTable,
   portalLoginUrl,
   sendGiftEmail,
+  donorAddress,
 } from '../_shared/giving.ts';
 import {
   centsFrom,
@@ -343,7 +344,7 @@ async function onInvoicePaid(admin: SupabaseClient, stripe: Stripe, inv: Stripe.
       ? [['Next monthly gift', esc(dayWords(rg.next_charge_on))] as [string, string]]
       : [];
   const sent = await sendGiftEmail({
-    to: gift.email,
+    to: await donorAddress(admin, rg.profile_id, gift.email),
     subject: `Donation receipt: ${dollars(gift.amount_cents)} monthly gift. Thank you!`,
     title: 'Thank you for your monthly gift!',
     body: `${giftTable([
@@ -400,7 +401,7 @@ async function onPaymentFailed(admin: SupabaseClient, stripe: Stripe, inv: Strip
   const nextTry = ministryDay(invoiceNextAttempt(inv));
   const amount = Number(inv.amount_due) > 0 ? Number(inv.amount_due) : rg.amount_cents;
   await sendGiftEmail({
-    to: inv.customer_email ?? rg.email,
+    to: await donorAddress(admin, rg.profile_id, inv.customer_email ?? rg.email),
     subject: `Your monthly gift of ${dollars(amount)} did not go through`,
     title: 'Your monthly gift did not go through',
     body: `<p>Your monthly gift of <strong>${esc(dollars(amount))}</strong> to ${esc(rg.fund)} did not go through.</p>
@@ -460,7 +461,7 @@ async function onSubscriptionChanged(
     : `<p>Your monthly gift of <strong>${esc(dollars(rg.amount_cents))}</strong> to ${esc(rg.fund)} has been cancelled. You won't be charged again.</p>
        <p>Thank you for every gift you've given. If this wasn't what you meant to do, you can start a new monthly gift on our <a href="${SITE}/donate/" style="color:#14606a">Donate page</a>, or email <a href="mailto:giving@luke14ministries.net" style="color:#14606a">giving@luke14ministries.net</a>.</p>`;
   await sendGiftEmail({
-    to: rg.email,
+    to: await donorAddress(admin, rg.profile_id, rg.email),
     subject: forFailure ? 'Your monthly gift has stopped' : 'Your monthly gift has been cancelled',
     title: forFailure ? 'Your monthly gift has stopped' : 'Your monthly gift has been cancelled',
     body: donorBody,

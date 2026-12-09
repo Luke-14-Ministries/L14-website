@@ -63,7 +63,7 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import Stripe from 'npm:stripe@23.0.0';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { SITE, dollars, esc, planContext, sendEmail } from '../_shared/plans.ts';
-import { REFUND_FOOTER, giftTable, sendGiftEmail } from '../_shared/giving.ts';
+import { REFUND_FOOTER, donorAddress, giftTable, sendGiftEmail } from '../_shared/giving.ts';
 
 function fail(where: string, message: string, status: number) {
   console.error(`[stripe-refund-webhook] ${where}: ${message}`);
@@ -107,12 +107,13 @@ function dayWords(iso: string | null): string {
 
 // The donor's refund email. The staff reason is never in it.
 async function emailGiftRefund(
-  gift: { id: string; email: string | null; fund: string | null; received_on: string | null; recurring_gift_id: string | null },
+  admin: ReturnType<typeof createClient>,
+  gift: { id: string; email: string | null; profile_id: string | null; fund: string | null; received_on: string | null; recurring_gift_id: string | null },
   amountCents: number
 ) {
   try {
     await sendGiftEmail({
-      to: gift.email,
+      to: await donorAddress(admin, gift.profile_id, gift.email),
       subject: `Refund: your ${dollars(amountCents)} gift to Luke 14 Ministries`,
       title: 'Your gift has been refunded',
       body: `${giftTable([
@@ -236,7 +237,7 @@ Deno.serve(async (req) => {
         // Stripe retry forever.
         const { data: gift } = await admin
           .from('gifts')
-          .select('id, amount_cents, status, email, fund, received_on, recurring_gift_id')
+          .select('id, amount_cents, status, email, profile_id, fund, received_on, recurring_gift_id')
           .eq('stripe_payment_intent_id', intentId)
           .maybeSingle();
         if (gift) {
@@ -251,7 +252,7 @@ Deno.serve(async (req) => {
               .select('id');
             if (error) return fail('gift-refund', error.message, 500);
             console.log(`[stripe-refund-webhook] gift ${gift.id} refunded in full (${r.id})`);
-            if (moved && moved.length > 0) await emailGiftRefund(gift, r.amount);
+            if (moved && moved.length > 0) await emailGiftRefund(admin, gift, r.amount);
           } else if (gStatus === 'succeeded') {
             console.error(
               `[stripe-refund-webhook] ALERT part refund of gift ${gift.id}: ${r.amount} of ${gift.amount_cents} cents (${r.id}) - settle by hand`

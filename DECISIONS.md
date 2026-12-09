@@ -5431,3 +5431,10 @@ every gift, not only monthly ones, and the one-time receipt from `stripe-webhook
 its cancel notice, and its refund from the Giving page with the donor's refund email), Lawrence asked for
 `MONTHLY_GIVING=on` in Vercel Production; set through the Vercel connector and the site redeployed. The
 Donate page offers Monthly to guests and signed-in donors alike.
+
+**Same day: gift emails follow the contact email at send time.** Lawrence's refund email went to his sign-in
+address: his monthly gift was set up hours before the checkout started using the household contact email, so
+Stripe and the gift rows kept the sign-in address. Every donor email after the gift (monthly receipt, failed
+payment, cancel or stop, refund) now asks `donorAddress()` in `_shared/giving.ts`: a donor signed in when giving
+is written to at their household's contact email, looked up when the email is sent; guests, logins with no
+household and failed lookups use the address Stripe has.

@@ -87,6 +87,42 @@ async function resend(to: string, subject: string, html: string): Promise<GiftSe
   }
 }
 
+// Where the ministry writes to a donor (Lawrence, 8-9 Dec 2026): a donor who
+// was signed in when giving is written to at their household's contact email,
+// the same rule as every family email (CLAUDE.md: the sign-in email is only
+// for signing in). Looked up at send time, so a gift set up before the rule,
+// or a contact email changed since, still reaches the right place. A guest, a
+// login with no household, or a failed lookup falls back to the address
+// Stripe has. The admin client is the function's service-role client.
+// deno-lint-ignore no-explicit-any
+export async function donorAddress(admin: any, profileId: string | null, fallback: string | null): Promise<string | null> {
+  if (!profileId) return fallback;
+  try {
+    const { data: m, error } = await admin.from('household_members').select('household_id').eq('profile_id', profileId);
+    if (error) {
+      console.error(`[giving] household lookup failed: ${error.message}`);
+      return fallback;
+    }
+    const ids = [...new Set(((m ?? []) as Array<{ household_id: string }>).map((r) => r.household_id))];
+    if (ids.length === 0) return fallback;
+    const { data: h, error: hErr } = await admin
+      .from('households')
+      .select('email')
+      .in('id', ids)
+      .not('email', 'is', null)
+      .limit(1)
+      .maybeSingle();
+    if (hErr) {
+      console.error(`[giving] contact email lookup failed: ${hErr.message}`);
+      return fallback;
+    }
+    return (h?.email as string | undefined)?.trim() || fallback;
+  } catch (e) {
+    console.error(`[giving] contact email lookup error: ${String((e as Error)?.message ?? e)}`);
+    return fallback;
+  }
+}
+
 // To the donor. Never thrown: the money write it follows has already happened.
 export async function sendGiftEmail(m: {
   to: string | null;
