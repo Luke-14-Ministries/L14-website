@@ -449,8 +449,8 @@ One leader per program may be marked **lead** (`0071`/`0072`) — a label, not a
   A refund pending more than 10 days is flagged (`isStaleRefund()`, `lib/payments.js`) with
   **Re-check with Stripe** (`app/admin/payments/refundRecheckAction.js`, Payments write): it asks Stripe for
   that refund and records the status only, through the existing pending-only update path.
-- **Monthly gifts** (`0192`, 8 Dec 2026, behind `MONTHLY_GIVING` off/staff/on; **not live until Stripe
-  test mode has proven it**): a Checkout subscription from `createDonationCheckout`; `recurring_gifts`
+- **Monthly gifts** (`0192`, 8 Dec 2026, behind `MONTHLY_GIVING` off/staff/on; **on for everyone since
+  9 Dec 2026**, after a real $5 staff gift, its cancel and its refund): a Checkout subscription from `createDonationCheckout`; `recurring_gifts`
   (written only by `supabase/functions/stripe-giving-webhook/`, its own endpoint and secret); each charge is
   an ordinary `gifts` row (unique `stripe_invoice_id`, receipt claimed by `receipt_emailed_at`). Rules for
   amounts and the flag are `lib/giving.js`; the Stripe invoice readers are

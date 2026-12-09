@@ -5426,3 +5426,8 @@ Lawrence: the Donate form's line that a designation is a preference ("We give it
 require it, or gifts to one area outpace its needs, we may use your gift where it's needed most") now shows for
 every gift, not only monthly ones, and the one-time receipt from `stripe-webhook` prints it too, from the same
 `FUND_PREFERENCE_LINE` in `_shared/giving.ts` the monthly receipts use.
+
+**Same day: monthly giving opened to everyone.** After the live staff test (a real $5 monthly gift, its receipt,
+its cancel notice, and its refund from the Giving page with the donor's refund email), Lawrence asked for
+`MONTHLY_GIVING=on` in Vercel Production; set through the Vercel connector and the site redeployed. The
+Donate page offers Monthly to guests and signed-in donors alike.
