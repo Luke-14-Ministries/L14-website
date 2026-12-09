@@ -5397,3 +5397,17 @@ webhook follows). A bank-transfer monthly gift shows on the Giving page only onc
 webhook records `invoice.paid`), not while it clears. Anything about Stripe's invoice shape on API
 `2026-09-30.endive` is written against the stripe@23 types and must be proven in test mode before the flag
 goes past `off`.
+
+## 8 Dec 2026 — Refund a gift from the staff Giving page (0194)
+
+Lawrence: "can you build the refund from our admin portal, instead of having to go out to stripe?" An online
+gift now has **Refund…** on the Giving page's Recent gifts for staff with **Giving write** (the same grant that
+records a check). It always refunds the whole gift and needs a reason (staff only). `request_gift_refund()`
+reserves it first (locks the gift, records who and why, refuses a second press for 15 minutes or once refunded),
+then the site asks Stripe; a refused try is released. The gift's status still changes only in
+`stripe-refund-webhook`, which marks it Refunded when Stripe confirms, so a refund made here and one made in
+Stripe's dashboard take the same path and the year-end statement drops it either way. For a monthly gift still
+running, a tick also stops the monthly gift (cancelled in Stripe at once; `stripe-giving-webhook` emails the
+donor and giving@). Not built: part refunds (still Stripe's dashboard; the webhook logs them to settle by hand)
+and a refund email to the donor (Stripe's own refund emails are off; it would need a webhook change).
+

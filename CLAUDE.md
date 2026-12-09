@@ -49,7 +49,7 @@ past event stays on a family's dashboard, folded; Setup can clear an archived te
 dashboards (`0147`).
 
 **Database.** Supabase project `luke14-prod` (ref `nnbcxqxwkivadzognpno`). Migrations run through
-**`0193`** (the files, 8 Dec 2026; `0192` is monthly giving; the live ledger can trail them until a push is applied, so check
+**`0194`** (the files, 8 Dec 2026; `0192` is monthly giving, `0194` refunds a gift from the Giving page; the live ledger can trail them until a push is applied, so check
 Supabase `list_migrations` before assuming the newest are live). **Never edit a migration that has been run; new work takes the next number.** The CLI
 ledger begins at `0012` (`0001`–`0011` predate it) and some files are more than one ledger row
 (`0023`, `0028`, `0032`, `0059`, `0070`) — both expected, neither is drift.
@@ -455,7 +455,10 @@ One leader per program may be marked **lead** (`0071`/`0072`) — a label, not a
   an ordinary `gifts` row (unique `stripe_invoice_id`, receipt claimed by `receipt_emailed_at`). Rules for
   amounts and the flag are `lib/giving.js`; the Stripe invoice readers are
   `supabase/functions/_shared/giving_stripe.js`. The live `stripe-webhook` ignores these sessions (no
-  PaymentIntent). Gift emails never go to `message_log` (Giving grant only).
+  PaymentIntent). Gift emails never go to `message_log` (Giving grant only). **A gift is refunded from the
+  Giving page** (`0194`, Giving write, whole gift, reason required): `request_gift_refund()` reserves it, the
+  site asks Stripe (`refundGift` in `app/admin/giving/actions.js`), `release_gift_refund()` undoes a refused
+  try; the gift reads Refunded only when `stripe-refund-webhook` hears Stripe confirm it.
 - **Agreements are signed per person:** one `agreement_signatures` row per person per agreement,
   `signer_role` = `self` | `parent_guardian` | `legal_guardian` | `authorized_adult` (the last needs
   the signer's explicit affirmation). Written by `app/register/family/actions.js`, not the RPC;

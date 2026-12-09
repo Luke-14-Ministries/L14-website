@@ -3,16 +3,28 @@ import AdminPageHeader from '@/components/AdminPageHeader';
 import { getStaff, can, bounceNonStaff } from '@/lib/staff';
 import { createClient } from '@/lib/supabase/server';
 import RecordGiftForm from './RecordGiftForm';
-import { dayInMorristown, formatDay } from '@/lib/events';
+import { dayInMorristown, formatDay, whenInMorristown } from '@/lib/events';
 import GivingExportBar from './GivingExportBar';
 import { paymentStatusPill } from '@/lib/payments';
 import { DONATION_FUNDS } from '@/lib/funds';
 import { monthlyGivingMode } from '@/lib/giving';
 import Pill from '@/components/Pill';
+import GiftRefundButton from './GiftRefundButton';
 
 export const metadata = { title: 'Giving · Staff Admin' };
 
 const money = (c) => `$${((c ?? 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 2 })}`;
+
+// A refund asked for in the last 15 minutes and not yet accepted by Stripe is
+// still in flight: no second button (request_gift_refund() refuses it too).
+// Older, it was left by a crash and may be asked again.
+function refundRecentlyAsked(g) {
+  if (!g.refund_requested_at) return false;
+  return new Date(g.refund_requested_at).getTime() > nowMs() - 15 * 60 * 1000;
+}
+function nowMs() {
+  return Date.now();
+}
 
 const METHOD_LABEL = {
   card: 'Card',
@@ -40,7 +52,10 @@ export default async function AdminGivingPage({ searchParams }) {
   const supabase = await createClient();
   const { data: gifts, error } = await supabase
     .from('gifts')
-    .select('donor_name, email, amount_cents, fund, method, status, received_on, created_at, note, recurring_gift_id')
+    .select(
+      'id, donor_name, email, amount_cents, fund, method, status, received_on, created_at, note, recurring_gift_id, ' +
+        'stripe_payment_intent_id, refund_requested_at, refund_reason, stripe_refund_id, recurring_gifts ( status )'
+    )
     .order('created_at', { ascending: false });
   // CLAUDE.md: never turn a query error into an empty list -- the totals would
   // read as "no gifts".
@@ -88,6 +103,8 @@ export default async function AdminGivingPage({ searchParams }) {
   // Monthly gifts (0192): the page's link once the flag is past off, or as
   // soon as any monthly charge is on file. With the flag off and none on
   // file, this page is as it was.
+  // Refunds from this page (0194): Giving write, online gifts received in full.
+  const canRefund = can(staff, 'write:giving');
   const showMonthly =
     monthlyGivingMode(process.env.MONTHLY_GIVING) !== 'off' || allGifts.some((g) => g.recurring_gift_id);
 
@@ -200,8 +217,8 @@ export default async function AdminGivingPage({ searchParams }) {
             <p className="text-neutral-500 text-sm">No gifts yet.</p>
           ) : (
             <ul className="divide-y divide-neutral-100 text-sm">
-              {all.slice(0, 50).map((g, i) => (
-                <li key={i} className="py-2 flex flex-wrap items-center justify-between gap-2">
+              {all.slice(0, 50).map((g) => (
+                <li key={g.id} className="py-2 flex flex-wrap items-center justify-between gap-2">
                   <span className="min-w-0">
                     <span className="font-medium">{g.donor_name || g.email || 'Anonymous'}</span>{' '}
                     <span className="text-neutral-500">
@@ -217,9 +234,31 @@ export default async function AdminGivingPage({ searchParams }) {
                       </>
                     )}
                   </span>
-                  <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${paymentStatusPill(g.status).cls}`}>
-                    {paymentStatusPill(g.status).text}
+                  <span className="flex items-center gap-2">
+                    <span className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${paymentStatusPill(g.status).cls}`}>
+                      {paymentStatusPill(g.status).text}
+                    </span>
+                    {canRefund &&
+                      g.stripe_payment_intent_id &&
+                      g.status === 'succeeded' &&
+                      !g.stripe_refund_id &&
+                      !refundRecentlyAsked(g) && (
+                        <GiftRefundButton
+                          giftId={g.id}
+                          amountLabel={money(g.amount_cents)}
+                          method={g.method}
+                          monthlyRunning={!!g.recurring_gift_id && g.recurring_gifts?.status !== 'canceled'}
+                        />
+                      )}
                   </span>
+                  {g.refund_requested_at && (
+                    <span className="w-full text-xs text-neutral-600">
+                      {g.status === 'refunded' ? 'Refunded' : 'Refund sent to Stripe, waiting for Stripe to confirm'}
+                      {' · asked '}
+                      {whenInMorristown(g.refund_requested_at)}
+                      {g.refund_reason && <> · {g.refund_reason}</>}
+                    </span>
+                  )}
                 </li>
               ))}
             </ul>
