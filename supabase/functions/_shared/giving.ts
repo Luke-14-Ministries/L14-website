@@ -1,6 +1,6 @@
 // Gift emails for the edge functions: the donor's receipts and notices, and
 // the alerts to the giving team. Used by stripe-giving-webhook (monthly gifts,
-// 0192). The one-time receipt in stripe-webhook predates this file and is left
+// 0192) and stripe-refund-webhook (the donor's refund email, 8 Dec 2026). The one-time receipt in stripe-webhook predates this file and is left
 // where it is, so the live payment webhook is not redeployed for it.
 //
 // Two differences from the plan emails in plans.ts, both on purpose:
@@ -33,6 +33,8 @@ export function portalLoginUrl(): string | null {
 }
 
 const DONOR_FOOTER = `<p style="font-size:12px;color:#888">Luke 14 Ministries is a registered 501(c)(3) tax-exempt organization (EIN 82-2389397). Your donation is tax-deductible to the extent allowed by law, and no goods or services were provided in exchange for this contribution. Please keep this receipt for your records. Questions? <a href="mailto:giving@luke14ministries.net" style="color:#14606a">giving@luke14ministries.net</a> · (423) 748-4954.</p>`;
+// A refund is not a receipt: no tax line, nothing to keep for the records.
+export const REFUND_FOOTER = `<p style="font-size:12px;color:#888">Luke 14 Ministries, Morristown, Tennessee. Questions? <a href="mailto:giving@luke14ministries.net" style="color:#14606a">giving@luke14ministries.net</a> · (423) 748-4954.</p>`;
 const STAFF_FOOTER = `<p style="font-size:12px;color:#888">Sent by the website's monthly giving webhook (stripe-giving-webhook).</p>`;
 
 export function giftShell(title: string, body: string, footer: string = DONOR_FOOTER): string {
@@ -92,12 +94,13 @@ export async function sendGiftEmail(m: {
   body: string;
   what: string;
   staff?: boolean;
+  footer?: string;
 }): Promise<GiftSent> {
   if (!m.to) {
     console.warn(`[giving] no address for ${m.what}: not sent`);
     return { ok: false, id: null, error: 'No email address on file.' };
   }
-  const sent = await resend(m.to, m.subject, giftShell(m.title, m.body, m.staff ? STAFF_FOOTER : DONOR_FOOTER));
+  const sent = await resend(m.to, m.subject, giftShell(m.title, m.body, m.footer ?? (m.staff ? STAFF_FOOTER : DONOR_FOOTER)));
   if (sent.ok) console.log(`[giving] ${m.what} emailed`);
   else console.error(`[giving] ${m.what} failed: ${sent.error}`);
   return sent;

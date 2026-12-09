@@ -46,6 +46,14 @@
 // commonest refund never emailed anyone (Stage B, first live refund).
 // A failed email never fails the webhook: the money is already recorded.
 //
+// THE DONOR'S EMAIL (8 Dec 2026, Lawrence): a gift refunded in full emails the
+// donor from giving@ (sendGiftEmail in _shared/giving.ts), whether staff
+// refunded it from the Giving page (0194) or in Stripe's dashboard. The claim
+// is the status change itself: only the delivery whose update moved the gift
+// to refunded sends, so Stripe's several events for one refund send one email.
+// Nothing goes to message_log (who gave what is the Giving grant's alone). A
+// part refund is settled by hand and emails no one.
+//
 // GRANTS: service_role bypasses RLS but NOT table GRANTs. payment_refunds had
 // none until migration 0054, so every delivery was refused at the table while
 // this function dutifully returned 200 -- silent from both ends. If a future
@@ -55,6 +63,7 @@ import 'jsr:@supabase/functions-js/edge-runtime.d.ts';
 import Stripe from 'npm:stripe@23.0.0';
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { SITE, dollars, esc, planContext, sendEmail } from '../_shared/plans.ts';
+import { REFUND_FOOTER, giftTable, sendGiftEmail } from '../_shared/giving.ts';
 
 function fail(where: string, message: string, status: number) {
   console.error(`[stripe-refund-webhook] ${where}: ${message}`);
@@ -85,6 +94,42 @@ function mapStatus(s: string | null | undefined): string {
 
 // The family's refund email (W66). r.amount is what went back, including any
 // processing fee they had covered.
+function dayWords(iso: string | null): string {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-').map(Number);
+  return new Date(Date.UTC(y, m - 1, d, 12)).toLocaleDateString('en-US', {
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+// The donor's refund email. The staff reason is never in it.
+async function emailGiftRefund(
+  gift: { id: string; email: string | null; fund: string | null; received_on: string | null; recurring_gift_id: string | null },
+  amountCents: number
+) {
+  try {
+    await sendGiftEmail({
+      to: gift.email,
+      subject: `Refund: your ${dollars(amountCents)} gift to Luke 14 Ministries`,
+      title: 'Your gift has been refunded',
+      body: `${giftTable([
+        ['Refund', `<strong>${esc(dollars(amountCents))}</strong>`],
+        [gift.recurring_gift_id ? 'Monthly gift of' : 'Gift of', esc(dayWords(gift.received_on))],
+        ...(gift.fund ? [['Designated to', esc(gift.fund)] as [string, string]] : []),
+      ])}
+      <p>We've sent this gift back to the card or bank account you gave with. Card refunds usually show on your statement within 5 to 10 business days, and bank refunds within a few business days.</p>
+      <p>Because it was returned, this gift won't be on your year-end giving statement.</p>`,
+      what: `refund email for gift ${gift.id}`,
+      footer: REFUND_FOOTER,
+    });
+  } catch (e) {
+    console.error(`[stripe-refund-webhook] gift refund email error: ${String((e as Error)?.message ?? e)}`);
+  }
+}
+
 async function emailRefund(
   admin: ReturnType<typeof createClient>,
   payment: { registration_id: string | null; payer_email: string | null },
@@ -191,15 +236,22 @@ Deno.serve(async (req) => {
         // Stripe retry forever.
         const { data: gift } = await admin
           .from('gifts')
-          .select('id, amount_cents, status')
+          .select('id, amount_cents, status, email, fund, received_on, recurring_gift_id')
           .eq('stripe_payment_intent_id', intentId)
           .maybeSingle();
         if (gift) {
           const gStatus = mapStatus(r.status);
           if (gStatus === 'succeeded' && r.amount >= (gift.amount_cents ?? 0) && gift.status !== 'refunded') {
-            const { error } = await admin.from('gifts').update({ status: 'refunded' }).eq('id', gift.id);
+            // The update is the email's claim: only the delivery that moved it sends.
+            const { data: moved, error } = await admin
+              .from('gifts')
+              .update({ status: 'refunded' })
+              .eq('id', gift.id)
+              .neq('status', 'refunded')
+              .select('id');
             if (error) return fail('gift-refund', error.message, 500);
             console.log(`[stripe-refund-webhook] gift ${gift.id} refunded in full (${r.id})`);
+            if (moved && moved.length > 0) await emailGiftRefund(gift, r.amount);
           } else if (gStatus === 'succeeded') {
             console.error(
               `[stripe-refund-webhook] ALERT part refund of gift ${gift.id}: ${r.amount} of ${gift.amount_cents} cents (${r.id}) - settle by hand`

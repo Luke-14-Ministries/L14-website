@@ -76,7 +76,8 @@ export default function GiftRefundButton({ giftId, amountLabel, method, monthlyR
     <form onSubmit={submit} className="mt-1 w-full rounded-sm border border-red-200 bg-red-50/40 p-3">
       <p className="mb-2 text-sm">
         This sends the whole gift, <strong>{amountLabel}</strong>, back to the donor’s {where}. It can’t be undone,
-        and the gift comes off their year-end statement.
+        and the gift comes off their year-end statement. Once Stripe confirms it, the donor gets an email saying so
+        (your reason is not in it).
       </p>
       <label className="block">
         <span className="field-label">Reason (staff only)</span>

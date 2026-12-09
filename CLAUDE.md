@@ -458,7 +458,7 @@ One leader per program may be marked **lead** (`0071`/`0072`) — a label, not a
   PaymentIntent). Gift emails never go to `message_log` (Giving grant only). **A gift is refunded from the
   Giving page** (`0194`, Giving write, whole gift, reason required): `request_gift_refund()` reserves it, the
   site asks Stripe (`refundGift` in `app/admin/giving/actions.js`), `release_gift_refund()` undoes a refused
-  try; the gift reads Refunded only when `stripe-refund-webhook` hears Stripe confirm it.
+  try; the gift reads Refunded only when `stripe-refund-webhook` hears Stripe confirm it, and that move (the email's claim) emails the donor from giving@.
 - **Agreements are signed per person:** one `agreement_signatures` row per person per agreement,
   `signer_role` = `self` | `parent_guardian` | `legal_guardian` | `authorized_adult` (the last needs
   the signer's explicit affirmation). Written by `app/register/family/actions.js`, not the RPC;

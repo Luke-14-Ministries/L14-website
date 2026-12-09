@@ -5411,3 +5411,11 @@ running, a tick also stops the monthly gift (cancelled in Stripe at once; `strip
 donor and giving@). Not built: part refunds (still Stripe's dashboard; the webhook logs them to settle by hand)
 and a refund email to the donor (Stripe's own refund emails are off; it would need a webhook change).
 
+**Later the same day (Lawrence's go): the donor's refund email.** `stripe-refund-webhook` now emails the donor
+from giving@ when a gift is refunded in full, from the Giving page or Stripe's dashboard alike: the amount, the
+gift's date and designation, when the money shows, and that the gift is off the year-end statement. Never the
+staff reason. The claim is the status change itself (only the delivery that moves the gift to refunded sends),
+so no migration; a failed email is logged, not retried. Not to `message_log`, like every gift email. A part
+refund still emails no one. Both Stripe giving functions were redeployed for it and for the new designation
+wording in monthly receipts.
+
