@@ -5452,3 +5452,13 @@ time, under its old name, into `/home/claude/luke14` and ran `npm ci` there, so 
 session works in started with no packages. Lawrence approved the change: the script now runs `npm ci`
 in the session's own checkout (`L14-website`), skipped if it is absent, and keeps the Python packages
 line. It is an organization environment, so this applies to everyone's new cloud sessions on it.
+
+**Same day, later: the local test PostgreSQL in cloud sessions.** A cloud session has PostgreSQL 16
+installed but not running, and no password file for the RLS harness to log in with. Lawrence approved
+two changes. The *Luke 14 Testing* setup script now lets localhost log in to that local server without
+a password (`trust` in its `pg_hba.conf`): it holds only the throwaway database the harness builds and
+answers only inside the session's own container, never the live project. A setup script cannot leave
+a server running (its result is saved and reused), so `run_rls_local.sh` now starts the server itself
+when `pg_ctlcluster` exists and nothing answers on localhost; on Windows it changes nothing. A cloud
+session's commits read "Claude" unless the person asks for their own name in that session; the shared
+environment does not set one, because Larry's sessions use it too.
