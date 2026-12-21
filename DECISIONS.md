@@ -5438,3 +5438,17 @@ Stripe and the gift rows kept the sign-in address. Every donor email after the g
 payment, cancel or stop, refund) now asks `donorAddress()` in `_shared/giving.ts`: a donor signed in when giving
 is written to at their household's contact email, looked up when the email is sent; guests, logins with no
 household and failed lookups use the address Stripe has.
+
+## 21 Dec 2026 — semver patched for npm audit; the cloud setup script installs in the right place
+
+`npm audit` listed one moderate advisory, a hang in `semver`'s range parsing (GHSA-rfgr-cjwv-66j6). Five
+copies sit under ESLint and Babel (build tools only); one is also used by `sharp`, Next's image library,
+on the live site, but only to compare its own version numbers and Node's, so nothing a visitor sends
+reaches it. The lockfile moved semver 6.3.1 to 6.3.2 and 7.8.5 to 7.8.6, nothing else (PR 18; written
+with npm 11 so the lockfile's `libc` lines stay). Lint, the library tests and the build passed in CI.
+
+**Same day: the *Luke 14 Testing* cloud environment's setup script** cloned the repository a second
+time, under its old name, into `/home/claude/luke14` and ran `npm ci` there, so the copy a cloud
+session works in started with no packages. Lawrence approved the change: the script now runs `npm ci`
+in the session's own checkout (`L14-website`), skipped if it is absent, and keeps the Python packages
+line. It is an organization environment, so this applies to everyone's new cloud sessions on it.
