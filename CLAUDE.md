@@ -56,8 +56,9 @@ ledger begins at `0012` (`0001`–`0011` predate it) and some files are more tha
 
 **The RLS harness.** `supabase/migrations/rls_test.sql` seeds personas (families, staff at several
 grant levels, the camp doctor, an anonymous visitor) and must end `ALL CHECKS PASSED`. Run it
-locally — PostgreSQL 16 is on the build machine: `bash supabase/tests/run_rls_local.sh` builds a
-fresh database from every migration and runs it. The other suites are every `*_rules.sql` in
+locally — PostgreSQL 16 is on the build machine and in cloud sessions (where the script starts the
+server itself): `bash supabase/tests/run_rls_local.sh` builds a fresh database from every migration
+and runs it. The other suites are every `*_rules.sql` in
 `supabase/tests/` (twenty on 21 Dec 2026, among them `activity_signup_rules.sql` for `0177` and
 `export_log_rules.sql` for `0182`; `supabase/tests/README.md` lists them). Most need a fresh database
 **seeded first** (a suite's header says when it needs no seed: `export_log_rules.sql`,
@@ -783,9 +784,12 @@ checked and write the date (security review, 23 Nov 2026; Lawrence to check firs
     (`git ls-tree --name-only origin/main supabase/migrations/`) **and** the live ledger
     (Supabase `list_migrations`), so two people never take the same next number.
 - **Cloud sessions** (claude.ai/code) run on the organization environment *Luke 14 Testing*, whose
-  setup script runs `npm ci` in the session's own checkout and installs `bcrypt`, `pyotp` and
-  `playwright` for Python (21 Dec 2026). A cloud session clones `main` fresh, pushes to a `claude/…`
-  branch and opens a draft pull request; merging it is the step that reaches families. Work that needs
+  setup script runs `npm ci` in the session's own checkout, installs `bcrypt`, `pyotp` and
+  `playwright` for Python, and lets the local test PostgreSQL take localhost logins without a
+  password, for the RLS harness (21 Dec 2026). A cloud session clones `main` fresh, pushes to a
+  `claude/…` branch and opens a draft pull request; merging it is the step that reaches families. It
+  commits as "Claude" unless asked to use the person's own name for that session; the shared
+  environment must never set a name, or every user's commits would carry it. Work that needs
   files kept only on a PC (the SharePoint PDFs and `render.py`, `.env.local`) is a local session's.
 - **Commit in small, described steps.** The commit log is documentation for a future volunteer.
 - **Ask before adding a dependency.** Every package is something someone has to keep updated.
