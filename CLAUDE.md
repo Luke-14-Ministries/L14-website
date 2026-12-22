@@ -440,9 +440,12 @@ One leader per program may be marked **lead** (`0071`/`0072`) — a label, not a
   and `registration_review` sum payments with status `succeeded` / `processing` / **`refunded`** and subtract
   succeeded refunds. Summing only `succeeded` subtracted a refunded payment's refunds twice ("Paid
   $-180"). Any new reader of "paid" counts `refunded` payments in the gross.
-- **Stripe SDK 23 pins API `2026-09-30.endive`**, which removed `payment_method_types`: Checkout Sessions
-  and PaymentIntents restrict the method with **`allowed_payment_method_types`**; the edge functions
-  import `npm:stripe@23.0.0` (pinned, so a redeploy cannot pick up a newer API by surprise).
+- **Stripe SDK 23 is on Stripe's `endive` API family.** `2026-09-30.endive` removed `payment_method_types`:
+  Checkout Sessions and PaymentIntents restrict the method with **`allowed_payment_method_types`**. The
+  site's library (23.4.0 since 22 Dec 2026) sends `2026-12-16.endive`; the edge functions import
+  `npm:stripe@23.0.0` (pinned, so a redeploy cannot pick up a newer API by surprise) and send
+  `2026-09-30.endive`. Within one family Stripe makes only additions; a new major library brings a new
+  family, which can remove things, so read its changelog against the site's Stripe calls before merging.
 - **Refunds:** `charge.refunded` → `supabase/functions/stripe-refund-webhook/` (which also emails the payer once a refund is *succeeded*, `refund_receipt`, W66 — claimed by stamping `payment_refunds.receipt_emailed_at`, `0146`, because a card refund is already succeeded when the staff screen records it); per-family refunds via
   `refundPayment` in `app/admin/registrations/[id]/actions.js`; the over-refund guard and
   pending-refund accounting are `0038`/`0044`/`0053`/`0054`. Since `0107` the row is reserved before
