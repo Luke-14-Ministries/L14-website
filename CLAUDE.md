@@ -37,8 +37,8 @@ function secrets) name the real domain, and the four preview switches were rever
 **A push to `main` now reaches families within minutes.** C7, the transfer to Cloudflare Registrar,
 finished 19 Nov 2026. Since 23 Nov 2026 `luke14-ministries.vercel.app` 308-redirects every path to
 the same path on the real domain (checked from outside 22 Dec), and the preview address is off
-Supabase's redirect list. Left of Stage C: C10 the phone checks (sign-up, a password reset, a prayer
-sign-up, the brochure QR code) and C11 the records. C6's email check and H3 (a card
+Supabase's redirect list. Left of Stage C: C10's last phone checks (a prayer sign-up from a new
+address and the brochure QR code; sign-up and a password reset passed in November) and C11 the records. C6's email check and H3 (a card
 payment on a phone) were done 23 Nov 2026. **Testing Script 7** (SharePoint, `01 Plans and Decisions`) holds the
 checks for after go-live. The working checklist is `DO-THIS-NEXT.md` (its *Go live* section, A1–C11);
 open policy questions are in `Luke14-Staff-Questions.md` §1.
@@ -105,7 +105,7 @@ Katie's wording mark-up is still to come (`lib/reminders/templates.js`).
    balance (W44, 20 Oct).
 6. **Stage C — the address** — *done 12 Nov 2026*: C2–C5 (nameservers to Cloudflare at 8:32 PM ET),
    C8 (Site URL and `SITE_URL`), C9 (`dc36479`; the 2026 Retreat was archived 2 Nov), C7 (registrar,
-   19 Nov); C6, the preview-address redirect and Microsoft DKIM signing on 23 Nov. **Left:** C10 the
+   19 Nov); C6, the preview-address redirect and Microsoft DKIM signing on 23 Nov. **Left:** C10's last
    phone checks and C11 the records.
 
 ---
