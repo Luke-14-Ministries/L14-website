@@ -1,19 +1,17 @@
 # Lint and build every push to main, and every pull request.
 #
-# WHY THIS RUNS ON PUSH AND NOT ONLY ON PULL REQUESTS
+# WHY THIS RUNS ON PUSH AS WELL AS ON PULL REQUESTS
 #
-# The usual advice is to check pull requests. This project does not use them:
-# work is pushed straight to main from GitHub Desktop, so a PR-only check would
-# sit here doing nothing and quietly imply a safety net that was not there.
+# Work reaches main two ways. A session at a desk pushes straight to main
+# (GitHub Desktop, or Claude Code on the PC), so a PR-only check would miss most
+# of it and quietly imply a safety net that was not there. A cloud session
+# (claude.ai/code, since Dec 2026) and Dependabot push to a branch and open a
+# pull request, and the check runs there before anything is merged.
 #
-# So it runs on push to main, which is honest about the workflow. It cannot
-# PREVENT a broken build reaching main -- only a branch and a PR can do that --
-# but it turns "somebody notices the preview site is stale" into a GitHub email
-# within about three minutes. Vercel keeps serving the last good version while
-# a build is broken, which is the real safety net and is unchanged by this.
-#
-# `pull_request` is listed too, at no cost, so the day somebody does open one
-# the check is already waiting for it.
+# On a push to main it cannot PREVENT a broken build reaching main -- only a
+# branch and a PR can do that -- but it turns "somebody notices the site is
+# stale" into a GitHub email within about three minutes. Vercel keeps serving
+# the last good version while a build is broken, which is the real safety net.
 #
 # THE ENVIRONMENT VARIABLES BELOW ARE FAKE ON PURPOSE. Not secrets, not
 # placeholders-for-later: deliberate rubbish. `next build` needs the two
@@ -45,9 +43,9 @@ jobs:
     timeout-minutes: 15
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           # Matches Vercel's build runtime for this project, checked against the
           # project settings rather than assumed. If Vercel's Node version is
