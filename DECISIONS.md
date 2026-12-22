@@ -5462,3 +5462,25 @@ a server running (its result is saved and reused), so `run_rls_local.sh` now sta
 when `pg_ctlcluster` exists and nothing answers on localhost; on Windows it changes nothing. A cloud
 session's commits read "Claude" unless the person asks for their own name in that session; the shared
 environment does not set one, because Larry's sessions use it too.
+
+## 22 Dec 2026 — Dependabot: twelve package updates merged; the build check's tools to v7
+
+Lawrence asked for a review of the three open Dependabot pull requests. **PR 17** (twelve minor and patch
+updates: Next.js 16.4.6 to 16.5.3, React 19.3.1, Supabase, Stripe, Tailwind, ESLint, PostCSS) was tested
+on top of main in a separate copy: lint (the same 11 warnings, no errors), the 135 library tests, the build
+and `npm audit` (none) all passed, and twenty pages started from the built copy answered the same as main's
+build. Tailwind's stylesheet changed only in its own fixes (an equivalent form for `group-hover` selectors,
+a space in empty fallbacks, its older-Safari test). **Stripe 23.0.0 to 23.4.0 moves the site's API version
+to `2026-12-16.endive`** (the site names none, so the library's applies). The October break came from a new
+API family (`endive` removed `payment_method_types`); this stays in the family, where Stripe adds only, and
+the changelog for 23.1 to 23.4 changes none of the calls the site makes (`checkout.sessions`, `refunds`,
+`billingPortal.sessions`, `customers.update`, `paymentMethods.retrieve`, `subscriptions.cancel`). The edge
+functions stay on `npm:stripe@23.0.0`. Merged by Lawrence's ask; the check after deploy is starting a
+donation on a phone and seeing Stripe's page.
+
+**PRs 1 and 2** (`actions/checkout` and `actions/setup-node` 4 to 7) were two months old, built on October's
+code, and edit neighbouring lines, so merging one would make the other conflict. One change on a Claude
+branch makes both moves and is checked by the build itself; Dependabot closes its two when it sees them
+current. Their breaking changes concern `pull_request_target` and `workflow_run`, which this workflow does
+not use. The comment at the top of `build.yml`, which said the project never uses pull requests, now says
+how desk sessions and cloud sessions each reach main.
