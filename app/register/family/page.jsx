@@ -83,9 +83,11 @@ export default async function FamilyRegisterPage({ searchParams }) {
   // Published events (camp weeks, the retreat) and their enrollment option each.
   // RLS already limits this to published rows, so this is safe to run as the family.
   const supabase = await createClient();
+  // The family-discount settings come too, so the form's running total can
+  // take the discount off as people are added (28 Dec 2026).
   const { data: events, error: eventsError } = await supabase
     .from('events')
-    .select(OPEN_EVENT_COLUMNS)
+    .select(`${OPEN_EVENT_COLUMNS}, family_discount_cents, family_discount_from_person`)
     .eq('published', true)
     .order('starts_on', { ascending: true });
   // CLAUDE.md: never turn a query error into an empty list -- here it would
@@ -174,6 +176,10 @@ export default async function FamilyRegisterPage({ searchParams }) {
             // Volunteers arrive a day early for orientation (0081).
             volunteerArrivesOn: e.volunteer_arrives_on ?? null,
             feeCents: opt.fee_cents,
+            // The family discount (0081/0096), for the running total only:
+            // the database works out what is charged when the form is sent.
+            familyDiscountCents: e.family_discount_cents ?? 0,
+            familyDiscountFromPerson: e.family_discount_from_person ?? null,
             // 8 Dec 2026: the wizard words a retreat as a retreat
             // (eventWords), and says a week staff marked full on Setup is
             // full (0184).
