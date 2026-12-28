@@ -39,6 +39,7 @@ import {
 } from '@/lib/format';
 import { submitFamilyRegistration } from './actions';
 import { formatDueDate, agreementText, formatDueDateShort, todayInMorristown, isWeekName } from '@/lib/events';
+import { familyDiscountCents } from '@/lib/payments';
 import { eventWords, FULL_NOTE } from '@/lib/eventWords';
 import SupportDetailsFields from '@/components/SupportDetailsFields';
 import { emptySupport, hasFullerDetail, supportProblems } from '@/lib/support';
@@ -243,6 +244,10 @@ const HEARD_ABOUT = [
 
 const money = (cents) =>
   `$${((cents ?? 0) / 100).toLocaleString('en-US', { minimumFractionDigits: 0 })}`;
+
+// "the third", for the family discount's line under the running total.
+const ordinalWord = (n) =>
+  ({ 2: 'second', 3: 'third', 4: 'fourth', 5: 'fifth', 6: 'sixth' })[n] ?? `${n}th`;
 
 const fmtWeek = (w) => {
   // startsOn / endsOn are ISO date strings (YYYY-MM-DD). Format without timezone
@@ -1014,7 +1019,18 @@ export default function FamilyWizard({
     : null;
   const anyVolunteer = named.some((m) => m.role === 'Volunteer' || m.role === 'Volunteer child' || m.alsoVolunteering);
   const namedCount = named.length;
-  const total = (week?.feeCents ?? 0) * namedCount;
+  // The total less the family discount (28 Dec 2026): a family registering
+  // several people saw the full price times the number of people here and
+  // learned of the discount only after paying. Same rule as the database's
+  // recalc_family_discount(), through familyDiscountCents() in lib/payments.
+  const familyDiscount = familyDiscountCents({
+    feeCents: week?.feeCents ?? 0,
+    people: namedCount,
+    fromPerson: week?.familyDiscountFromPerson ?? null,
+    amountCents: week?.familyDiscountCents ?? 0,
+  });
+  const familyDiscountEach = Math.min(week?.familyDiscountCents ?? 0, week?.feeCents ?? 0);
+  const total = (week?.feeCents ?? 0) * namedCount - familyDiscount;
 
   // Functional updates throughout (12 Nov 2026): a setter that wrote back the
   // array from its own render could put back an older copy of the form.
@@ -2487,6 +2503,17 @@ export default function FamilyWizard({
                 ? 'No one added yet'
                 : `${namedCount} ${namedCount === 1 ? 'person' : 'people'} · ${money(total)}`}
             </p>
+            {/* Said where the total is, so the drop has a reason. One short
+                line on a phone; the rule itself from sm up. */}
+            {familyDiscount > 0 && (
+              <p className="text-xs text-green-700">
+                Includes {money(familyDiscount)} family discount
+                <span className="hidden sm:inline">
+                  : {money(familyDiscountEach)} off each person from the{' '}
+                  {ordinalWord(week.familyDiscountFromPerson)}
+                </span>
+              </p>
+            )}
             <p className="hidden text-xs text-neutral-500 sm:block">
               {week ? fmtWeek(week) : `Choose a ${unit} above`} · you pay from your
               dashboard afterward

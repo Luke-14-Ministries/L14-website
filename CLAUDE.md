@@ -341,7 +341,9 @@ One leader per program may be marked **lead** (`0071`/`0072`) — a label, not a
   `recalcEarly()` does both). Each recalc **touches only discounts carrying its own
   `discount_reason`**; a manual staff discount is invisible to it. Amounts are event settings
   (`family_discount_cents`, `family_discount_from_person`, `multi_week_discount_percent`, `0096`);
-  `recalc_event_discounts()` re-runs them after Setup saves. **Only volunteers get the both-weeks
+  `recalc_event_discounts()` re-runs them after Setup saves. The registration form's running total
+  takes the family discount off before submitting with `familyDiscountCents()` (`lib/payments.js`,
+  28 Dec 2026), a copy of the SQL rule: change both together. **Only volunteers get the both-weeks
   discount** (Lawrence, 22 Oct): confirmed by staff and volunteering at both weeks; a camper
   attending both weeks gets none — the constants `c_require_vol_both` and `c_require_confirmed`
   at the top of `recalc_multi_week_discount()` say so.

@@ -5484,3 +5484,17 @@ branch makes both moves and is checked by the build itself; Dependabot closes it
 current. Their breaking changes concern `pull_request_target` and `workflow_run`, which this workflow does
 not use. The comment at the top of `build.yml`, which said the project never uses pull requests, now says
 how desk sessions and cloud sessions each reach main.
+
+## 28 Dec 2026 — The registration form's running total takes off the family discount
+
+A family registering several people said they learned of the family discount ($200 off each paying person
+from the third, both 2027 camp weeks) only after paying. The form's pinned total was the price times the
+number of people, and the discount first appeared on the dashboard after submitting. The total now takes
+it off as people are added, with a line under it: "Includes $200 family discount", and on a wider screen
+up "$200 off each person from the third". The figure comes from `familyDiscountCents()` in
+`lib/payments.js`, which repeats `recalc_family_discount()`'s rule (it can, because before submitting
+everyone is on the one paid option with no scholarship or other discount); the database still works out
+what is charged. **The early-registration discount stays out of the running total:** it depends on paying
+in full or choosing a plan, which comes after the form, and the Camper Information page and *Ways to pay*
+already say it. Whether the public pages should advertise the family discount too is open for Larry and
+Ellen (`Luke14-Staff-Questions.md` §1).
